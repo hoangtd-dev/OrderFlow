@@ -1,5 +1,6 @@
 import { TabBar, type Tab } from './components/TabBar';
 import { usePersisted } from './hooks/usePersisted';
+import { AnalysisView } from './views/AnalysisView';
 import { AllView } from './views/AllView';
 import { ChecklistView } from './views/ChecklistView';
 import { FindView } from './views/FindView';
@@ -22,6 +23,7 @@ export function App() {
         {tab === 'find' && <FindView />}
         {tab === 'all' && <AllView />}
         {tab === 'check' && <ChecklistView />}
+        {tab === 'analysis' && <AnalysisView />}
       </main>
       <TabBar value={tab} onChange={changeTab} />
     </>

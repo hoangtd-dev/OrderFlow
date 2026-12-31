@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 
-export type Tab = 'find' | 'all' | 'check';
+export type Tab = 'find' | 'all' | 'check' | 'analysis';
 
 const TABS: { value: Tab; label: string; icon: ComponentChildren }[] = [
   {
@@ -35,6 +35,7 @@ const TABS: { value: Tab; label: string; icon: ComponentChildren }[] = [
       </>
     ),
   },
+  { value: 'analysis', label: 'Phân tích', icon: <path d="M4 20V10m5.5 10V4m5.5 16v-7m5.5 7V8" /> },
 ];
 
 export function TabBar({ value, onChange }: { value: Tab; onChange: (tab: Tab) => void }) {
@@ -42,7 +43,7 @@ export function TabBar({ value, onChange }: { value: Tab; onChange: (tab: Tab) =
 
   return (
     <nav class="tabbar" aria-label="Màn hình">
-      <div class="tabbar-inner">
+      <div class="tabbar-inner" style={{ '--tabs': TABS.length }}>
         <span class="tabbar-pill" style={{ transform: `translateX(${index * 100}%)` }} aria-hidden="true" />
         {TABS.map((t) => (
           <button key={t.value} type="button" aria-current={t.value === value ? 'page' : undefined} onClick={() => onChange(t.value)}>
