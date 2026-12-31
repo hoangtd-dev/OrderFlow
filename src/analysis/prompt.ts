@@ -2,10 +2,9 @@ import type { AssetId } from '../../shared/schema';
 import { SIGNAL_CASES } from '../data/cases';
 import { ASSETS } from './assets';
 import { PINE_SCRIPT } from './pine';
-import { levelsOf, type Setup } from './setup';
+import { HISTORY_DAYS, levelsOf, shiftDay, type Level, type Setup } from './setup';
 
 const COMMON = `Quy tắc:
-- TradingView MCP của tôi chỉ có 10 lượt/ngày: gọi đúng MỘT lần công cụ nêu dưới đây, không tìm mã, không gọi thêm công cụ TradingView nào. Nếu lỗi thì báo tôi, đừng tự thử lại.
 - Viết cực ngắn, không giải thích dài dòng.
 - Không khuyên mua/bán, không đặt lệnh. Tôi tự quyết định.
 - Gửi xong chỉ trả lời một câu: "Đã gửi về app."`;
@@ -39,32 +38,36 @@ Bước 3: gọi save_review (from "${from}", to "${to}"), tối đa 5 bài họ
 Quy tắc: viết cực ngắn, không khuyên mua/bán. Gửi xong chỉ trả lời một câu: "Đã gửi về app."`;
 }
 
-export function setupPrompt(asset: AssetId, setup: Setup, lessons: string[] = []): string {
+export function setupPrompt(asset: AssetId, setup: Setup, price?: number, lessons: string[] = []): string {
   const levels = levelsOf(setup).map((l) => `- ${l.label}: ${l.price}`).join('\n');
   return `Lập bảng setup ngày ${setup.day} cho ${asset} (${ASSETS[asset].symbol}).
 
 Mức của tôi (VAH/VAL/POC là của hôm trước, lấy từ Session Volume Profile):
 ${levels || '- (chưa có)'}
-Ghi chú: ${setup.notes.trim() || '(không có)'}
+${price === undefined ? '' : `Giá hiện tại: ${price}\n`}Ghi chú: ${setup.notes.trim() || '(không có)'}
 ${lessonBlock(lessons)}
-Bước 1: gọi mcp-tv-get-ohlcv với symbol "${ASSETS[asset].symbol}", interval "1D", count 10.
-Bước 2: đối chiếu các mức với dữ liệu (đỉnh/đáy/đóng hôm trước, mở cửa hôm nay, giá hiện tại). Nếu thấy thiếu mức quan trọng thì thêm vào bảng, ghi rõ trong label (vd "Đỉnh hôm trước").
-Bảng phải có TẤT CẢ mức của tôi.
-Bước 3: gọi save_setup (asset "${asset}", day "${setup.day}"). Mức nghi sai hoặc thông tin còn thiếu ghi vào missing.
+KHÔNG gọi TradingView.
+Bước 1: gọi get_history của connector Orderflow (from "${shiftDay(setup.day, -HISTORY_DAYS)}", to "${shiftDay(setup.day, -1)}") để xem setup, kết quả đọc nến và lệnh của các ngày trước. Mỗi ngày chỉ lấy bảng setup mới nhất.
+Bước 2: đối chiếu mức hôm nay với các ngày đó: mức nào lặp lại, giá và delta đã phản ứng ra sao, lệnh nào đúng/sai quanh vùng đó. Chỉ nói điều có trong dữ liệu; chưa có lịch sử thì bỏ trống recap, đừng suy đoán.
+Bước 3: gọi save_setup (asset "${asset}", day "${setup.day}"): mỗi mức của tôi một dòng, giữ nguyên giá và tên. Không thêm mức mới. Mức nghi sai hoặc thông tin còn thiếu ghi vào missing, điều rút ra từ các ngày trước ghi vào recap.
 
 ${COMMON}`;
 }
 
-export function readPrompt(asset: AssetId, day: string, level: number, label: string, lessons: string[] = []): string {
+export function readPrompt(asset: AssetId, day: string, rows: Level[], near: Level, price?: number, lessons: string[] = []): string {
   const legend = SIGNAL_CASES.map((c) => `${c.id}=${c.verdict}`).join('; ');
-  return `${asset} (${ASSETS[asset].symbol}) đang ở vùng ${label} ${level}. Đọc nến 5p.
+  return `Đọc nến 5p cho ${asset} (${ASSETS[asset].symbol}).
+
+${price === undefined ? '' : `Giá app đang thấy: ${price}. `}Vùng gần nhất: ${near.label} ${near.price}.
+Các mức hôm nay: ${rows.map((l) => `${l.label} ${l.price}`).join('; ')}
 
 Bước 1: gọi mcp-tv-run-pine-indicator với symbol "${ASSETS[asset].symbol}", timeframe "5m", return_bars 7, code là script bên dưới.
 Bước 2: bỏ nến cuối nếu chưa đóng, lấy 6 nến đã đóng gần nhất.
-Bước 3: gọi save_read (asset "${asset}", day "${day}", level ${level}) với đúng số liệu từ script.
+Bước 3: nếu giá đóng mới nhất gần một mức khác hơn thì xét mức đó. Gọi save_read (asset "${asset}", day "${day}", level = giá của mức đang xét) với đúng số liệu từ script.
 
 Ý nghĩa số case: ${legend}
 ${lessonBlock(lessons)}
+- TradingView MCP của tôi chỉ có 10 lượt/ngày: gọi đúng MỘT lần, không tìm mã, không gọi thêm công cụ TradingView nào. Nếu lỗi thì báo tôi, đừng tự thử lại.
 ${COMMON}
 
 Script:

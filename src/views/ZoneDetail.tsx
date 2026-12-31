@@ -1,17 +1,14 @@
 import { distancePct, edgeFor, formatPct, formatPrice, type Zone } from '../analysis/setup';
-import { CopyButton } from '../components/CopyButton';
 import { LevelTags } from '../components/LevelTags';
 import { zoneTitle } from './SetupOverview';
 
 interface Props {
   zone: Zone;
   price?: number;
-  prompt: () => string;
-  onCopy: () => void;
   onBack: () => void;
 }
 
-export function ZoneDetail({ zone, price, prompt, onCopy, onBack }: Props) {
+export function ZoneDetail({ zone, price, onBack }: Props) {
   return (
     <section class="detail">
       <button type="button" class="back" onClick={onBack}>‹ Setup</button>
@@ -35,12 +32,10 @@ export function ZoneDetail({ zone, price, prompt, onCopy, onBack }: Props) {
               </div>
             </dl>
           ) : (
-            <p class="sub">Chưa có nhận định từ Claude.</p>
+            <p class="sub">Chưa có nhận định. Copy lại lời nhắc setup để Claude bổ sung.</p>
           )}
         </article>
       ))}
-      <CopyButton primary label="Copy lời nhắc đọc nến" text={prompt} onCopy={onCopy} />
-      <p class="sub">Tốn 1 lượt TradingView. Kết quả hiện ở bước "Đọc nến".</p>
     </section>
   );
 }

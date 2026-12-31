@@ -12,7 +12,7 @@ const short = (max: number) => z.string().max(max);
 export const setupShape = {
   asset,
   day,
-  price: price.describe('Giá hiện tại'),
+  price: price.optional().describe('Giá hiện tại, chỉ điền nếu lời nhắc có ghi'),
   levels: z
     .array(
       z.object({
@@ -25,6 +25,7 @@ export const setupShape = {
     .min(1)
     .max(20),
   missing: z.array(short(80)).max(3).describe('Thông tin còn thiếu hoặc mức đáng ngờ'),
+  recap: short(200).optional().describe('Một hai câu rút ra từ các ngày trước; bỏ trống nếu chưa có dữ liệu'),
 };
 
 export const readShape = {

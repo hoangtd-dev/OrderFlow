@@ -1,6 +1,25 @@
 import type { AssetId } from '../../shared/schema';
 
-export interface OrderBlock {
+export const TIMEFRAMES = ['5m', '15m', '1h', '4h', '1D'];
+/** Mức từ các khung này được giữ qua ngày cho tới khi giá chạm. */
+export const isHigherTf = (tf: string) => ['1h', '4h', '1D'].includes(tf);
+
+/** Theo dõi chạm giá của một mức khung lớn. */
+export interface Tracking {
+  /** Lúc nhập mức (ms), chỉ xét giá sau thời điểm này. */
+  since?: number;
+  /** Phía của giá so với mức ở lần thấy đầu tiên; đổi phía nghĩa là đã đi qua mức. */
+  from?: 'above' | 'below';
+  /** Ngày giá chạm; qua ngày đó thì mức bị xoá. */
+  touched?: string;
+}
+
+export interface Entry extends Tracking {
+  price: string;
+  tf: string;
+}
+
+export interface OrderBlock extends Tracking {
   side: 'buy' | 'sell';
   tf: string;
   low: string;
@@ -13,8 +32,8 @@ export interface Setup {
   vah: string;
   val: string;
   poc: string;
-  supports: string[];
-  resistances: string[];
+  supports: Entry[];
+  resistances: Entry[];
   blocks: OrderBlock[];
   notes: string;
 }
@@ -24,8 +43,10 @@ export interface Level {
   label: string;
 }
 
+export const newEntry = (): Entry => ({ price: '', tf: '15m' });
+
 export const emptySetup = (day: string): Setup => ({
-  day, vah: '', val: '', poc: '', supports: [''], resistances: [''], blocks: [], notes: '',
+  day, vah: '', val: '', poc: '', supports: [newEntry()], resistances: [newEntry()], blocks: [], notes: '',
 });
 
 export const today = (now = new Date()) =>
@@ -46,12 +67,13 @@ export function levelsOf(s: Setup): Level[] {
   add(s.vah, 'VAH');
   add(s.poc, 'POC');
   add(s.val, 'VAL');
-  s.supports.forEach((t) => add(t, 'Hỗ trợ'));
-  s.resistances.forEach((t) => add(t, 'Kháng cự'));
+  const mark = (t: Tracking) => (t.touched ? ' (đã chạm)' : '');
+  s.supports.forEach((e) => add(e.price, `Hỗ trợ ${e.tf}${mark(e)}`));
+  s.resistances.forEach((e) => add(e.price, `Kháng cự ${e.tf}${mark(e)}`));
   for (const b of s.blocks) {
     const name = `OB ${b.side === 'buy' ? 'mua' : 'bán'} ${b.tf}`.trim();
-    add(b.high, `${name} trên`);
-    add(b.low, `${name} dưới`);
+    add(b.high, `${name} trên${mark(b)}`);
+    add(b.low, `${name} dưới${mark(b)}`);
   }
   return out.sort((a, b) => b.price - a.price);
 }
@@ -66,8 +88,8 @@ export function warningsOf(s: Setup, price?: number): string[] {
   if (levels.length > 1 && levels[0].price / levels[levels.length - 1].price > 1.2)
     out.push('Các mức cách nhau trên 20%, kiểm tra lại số đã gõ.');
   if (price !== undefined) {
-    if (levels.some((l) => l.label === 'Hỗ trợ' && l.price > price)) out.push('Có hỗ trợ đang nằm trên giá.');
-    if (levels.some((l) => l.label === 'Kháng cự' && l.price < price)) out.push('Có kháng cự đang nằm dưới giá.');
+    if (levels.some((l) => l.label.startsWith('Hỗ trợ') && l.price > price)) out.push('Có hỗ trợ đang nằm trên giá.');
+    if (levels.some((l) => l.label.startsWith('Kháng cự') && l.price < price)) out.push('Có kháng cự đang nằm dưới giá.');
   }
   for (const b of s.blocks) {
     const [lo, hi] = [toPrice(b.low), toPrice(b.high)];
@@ -114,3 +136,24 @@ export const edgeFor = (z: Zone, price: number) => Math.min(Math.max(price, z.lo
 
 export const formatPrice = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 5 });
 export const formatPct = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(2)}%`;
+
+/** Mức lấy từ phần nhập; nhận định của Claude ghép vào theo giá, nên thêm mức sau vẫn hiện ngay. */
+export function mergeRows(levels: Level[], analysed: Row[] = []): Row[] {
+  // Máy chưa có mức nào thì hiện bảng Claude đã gửi.
+  if (!levels.length) return analysed;
+  return levels.map((level) => {
+    const match = analysed.find((a) => a.price === level.price && a.label === level.label) ?? analysed.find((a) => a.price === level.price);
+    return { ...level, hold: match?.hold, fail: match?.fail };
+  });
+}
+
+export const nearestZone = (zones: Zone[], price: number): Zone | undefined =>
+  [...zones].sort((a, b) => Math.abs(edgeFor(a, price) - price) - Math.abs(edgeFor(b, price) - price))[0];
+
+/** Số ngày trước đó Claude đọc lại khi lập setup. */
+export const HISTORY_DAYS = 7;
+
+export function shiftDay(day: string, offset: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return today(new Date(y, m - 1, d + offset));
+}

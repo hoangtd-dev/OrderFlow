@@ -1,4 +1,4 @@
-import type { OrderBlock, Setup } from '../analysis/setup';
+import { isHigherTf, newEntry, TIMEFRAMES, type Entry, type OrderBlock, type Setup } from '../analysis/setup';
 
 function PriceInput({ label, value, onInput }: { label: string; value: string; onInput: (v: string) => void }) {
   return (
@@ -6,27 +6,47 @@ function PriceInput({ label, value, onInput }: { label: string; value: string; o
   );
 }
 
+function TfSelect({ label, value, onChange }: { label: string; value: string; onChange: (tf: string) => void }) {
+  return (
+    <select class={isHigherTf(value) ? 'field tf higher' : 'field tf'} aria-label={label} value={value} onChange={(e) => onChange(e.currentTarget.value)}>
+      {TIMEFRAMES.map((tf) => (
+        <option key={tf}>{tf}</option>
+      ))}
+    </select>
+  );
+}
+
 export function LevelForm({ setup, onChange }: { setup: Setup; onChange: (s: Setup) => void }) {
   const set = (patch: Partial<Setup>) => onChange({ ...setup, ...patch });
 
-  const list = (key: 'supports' | 'resistances', title: string) => (
-    <div class="group">
-      <b>{title}</b>
-      {setup[key].map((value, i) => (
-        <div class="row" key={i}>
-          <PriceInput label={`${title} ${i + 1}`} value={value} onInput={(v) => set({ [key]: setup[key].map((x, j) => (j === i ? v : x)) })} />
-          <button type="button" class="icon-btn" aria-label={`Xoá ${title} ${i + 1}`} onClick={() => set({ [key]: setup[key].filter((_, j) => j !== i) })}>
-            ×
-          </button>
-        </div>
-      ))}
-      <button type="button" class="btn" onClick={() => set({ [key]: [...setup[key], ''] })}>
-        + Thêm {title.toLowerCase()}
-      </button>
-    </div>
-  );
+  // Sửa giá hay khung thì theo dõi chạm giá lại từ đầu.
+  const reset = { since: undefined, from: undefined, touched: undefined };
 
-  const block = (i: number, patch: Partial<OrderBlock>) => set({ blocks: setup.blocks.map((b, j) => (j === i ? { ...b, ...patch } : b)) });
+  const list = (key: 'supports' | 'resistances', title: string) => {
+    const edit = (i: number, patch: Partial<Entry>) => set({ [key]: setup[key].map((x, j) => (j === i ? { ...x, ...reset, ...patch } : x)) });
+    return (
+      <div class="group">
+        <b>{title}</b>
+        {setup[key].map((entry, i) => (
+          <div key={i}>
+            <div class="row">
+              <PriceInput label={`${title} ${i + 1}`} value={entry.price} onInput={(price) => edit(i, { price })} />
+              <TfSelect label={`Khung ${title} ${i + 1}`} value={entry.tf} onChange={(tf) => edit(i, { tf })} />
+              <button type="button" class="icon-btn" aria-label={`Xoá ${title} ${i + 1}`} onClick={() => set({ [key]: setup[key].filter((_, j) => j !== i) })}>
+                ×
+              </button>
+            </div>
+            {entry.touched && <p class="sub touched">Giá đã chạm, mức này sẽ xoá khi qua ngày.</p>}
+          </div>
+        ))}
+        <button type="button" class="btn" onClick={() => set({ [key]: [...setup[key], newEntry()] })}>
+          + Thêm {title.toLowerCase()}
+        </button>
+      </div>
+    );
+  };
+
+  const block = (i: number, patch: Partial<OrderBlock>) => set({ blocks: setup.blocks.map((b, j) => (j === i ? { ...b, ...reset, ...patch } : b)) });
 
   return (
     <>
@@ -38,6 +58,7 @@ export function LevelForm({ setup, onChange }: { setup: Setup; onChange: (s: Set
           <PriceInput label="VAL" value={setup.val} onInput={(val) => set({ val })} />
         </div>
       </div>
+      <p class="sub group">Mức khung 1h trở lên được giữ qua ngày cho tới khi giá chạm.</p>
       {list('resistances', 'Kháng cự')}
       {list('supports', 'Hỗ trợ')}
       <div class="group">
@@ -49,11 +70,7 @@ export function LevelForm({ setup, onChange }: { setup: Setup; onChange: (s: Set
                 <option value="buy">Mua</option>
                 <option value="sell">Bán</option>
               </select>
-              <select class="field" aria-label="Khung" value={b.tf} onChange={(e) => block(i, { tf: e.currentTarget.value })}>
-                {['5m', '15m', '1h', '4h', '1D'].map((tf) => (
-                  <option key={tf}>{tf}</option>
-                ))}
-              </select>
+              <TfSelect label="Khung" value={b.tf} onChange={(tf) => block(i, { tf })} />
               <button type="button" class="icon-btn" aria-label="Xoá order block" onClick={() => set({ blocks: setup.blocks.filter((_, j) => j !== i) })}>
                 ×
               </button>

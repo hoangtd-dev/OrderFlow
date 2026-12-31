@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { AssetId, InboxItem, Lesson, ReadResult, SetupResult } from '../../shared/schema';
 import { ASSET_OPTIONS, ASSETS, VISIBLE_ASSETS } from '../analysis/assets';
+import { markTouched, setupFor, type Range } from '../analysis/carry';
 import { classify } from '../analysis/classify';
+import { fetchRanges } from '../analysis/price';
 import { fetchInbox, mergeInbox, newCode } from '../analysis/inbox';
 import { readPrompt, setupPrompt } from '../analysis/prompt';
-import { emptySetup, levelsOf, toPrice, today, warningsOf, zonesOf, type Setups, type Zone } from '../analysis/setup';
+import { edgeFor, levelsOf, mergeRows, nearestZone, toPrice, today, warningsOf, zonesOf, type Setups, type Zone } from '../analysis/setup';
 import { CopyButton } from '../components/CopyButton';
 import { Segmented, type Option } from '../components/Segmented';
 import { useLivePrice } from '../hooks/useLivePrice';
 import { usePersisted } from '../hooks/usePersisted';
 import { LevelForm } from './LevelForm';
 import type { Band } from './PriceChart';
-import { SetupOverview, zoneLabel } from './SetupOverview';
+import { SetupOverview, zoneLabel, zoneTitle } from './SetupOverview';
 import { ZoneDetail } from './ZoneDetail';
 
 type Step = 'input' | 'table' | 'read';
@@ -37,7 +39,9 @@ export function AnalysisView() {
   const approved = lessons.filter((l) => l.status === 'approved').map((l) => l.text);
 
   const day = today();
-  const setup = setups[asset] ?? emptySetup(day);
+  // Mỗi ngày một setup riêng: sang ngày mới thì bắt đầu từ trống.
+  // Riêng mức khung 1h trở lên được mang sang cho tới khi giá chạm.
+  const setup = setupFor(setups[asset], day);
   const used = usage.day === day ? usage.count : 0;
   const setUsed = (count: number) => setUsage({ day, count: Math.max(0, count) });
   const countCall = () => setUsed(used + 1);
@@ -67,16 +71,16 @@ export function AnalysisView() {
     return () => document.removeEventListener('visibilitychange', onShow);
   }, [refresh]);
 
-  const zones = zonesOf(result ? result.levels : levelsOf(setup));
+  const rows = mergeRows(levelsOf(setup), result?.levels);
+  const zones = zonesOf(rows);
   const [vah, val] = [toPrice(setup.vah), toPrice(setup.val)];
-  const valueArea = vah !== null && val !== null && setup.day === day ? { low: val, high: vah } : undefined;
+  const valueArea = vah !== null && val !== null ? { low: val, high: vah } : undefined;
 
   const bands: Band[] = valueArea ? [{ ...valueArea, kind: 'value' }] : [];
-  if (setup.day === day)
-    for (const b of setup.blocks) {
-      const [low, high] = [toPrice(b.low), toPrice(b.high)];
-      if (low !== null && high !== null && low < high) bands.push({ low, high, kind: 'ob' });
-    }
+  for (const b of setup.blocks) {
+    const [low, high] = [toPrice(b.low), toPrice(b.high)];
+    if (low !== null && high !== null && low < high) bands.push({ low, high, kind: 'ob' });
+  }
 
   // Trang chi tiết dùng history để nút Back của điện thoại quay lại đúng chỗ.
   const [opened, setOpened] = useState<number | null>(null);
@@ -99,18 +103,31 @@ export function AnalysisView() {
   const warnings = warningsOf(setup, price);
   const zone = zones.find((z) => z.high === opened);
 
-  if (zone) {
-    const row = zone.rows[0];
-    return (
-      <ZoneDetail
-        zone={zone}
-        price={price}
-        prompt={() => readPrompt(asset, day, row.price, zoneLabel(zone), approved)}
-        onCopy={countCall}
-        onBack={() => history.back()}
-      />
-    );
-  }
+  const applyTouches = useCallback(
+    (ranges: Range[], current?: number) =>
+      setSetups((all) => {
+        const before = setupFor(all[asset], day);
+        const after = markTouched(before, ranges, current);
+        return after === before ? all : { ...all, [asset]: after };
+      }),
+    [asset, day, setSetups],
+  );
+  // Chạm giá lúc đang xem sơ đồ.
+  const livePrice = live.live ? live.quote?.price : undefined;
+  useEffect(() => {
+    if (step === 'table' && livePrice !== undefined) applyTouches([], livePrice);
+  }, [step, livePrice, applyTouches]);
+  // Chạm giá lúc app đóng (chỉ BTC): xét đỉnh/đáy từ mức được nhập sớm nhất, một lần khi vào Setup.
+  useEffect(() => {
+    if (step !== 'table') return;
+    const current = setupFor(setups[asset], day);
+    const times = [...current.supports, ...current.resistances, ...current.blocks].filter((x) => x.since && !x.touched).map((x) => x.since!);
+    if (times.length) fetchRanges(asset, Math.min(...times)).then((ranges) => applyTouches(ranges)).catch(() => {});
+  }, [asset, day, step]);
+
+  if (zone) return <ZoneDetail zone={zone} price={price} onBack={() => history.back()} />;
+
+  const near = price === undefined ? undefined : nearestZone(zones, price);
 
   return (
     <section>
@@ -129,14 +146,6 @@ export function AnalysisView() {
         <button type="button" class="icon-btn" aria-label="Thêm một lượt" onClick={() => setUsed(used + 1)}>+</button>
       </div>
 
-      {setup.day !== day && (
-        <div class="warn">
-          Mức đang nhập là của ngày {setup.day}.
-          <button type="button" class="btn" onClick={() => setSetups({ ...setups, [asset]: { ...setup, day } })}>Vẫn dùng cho hôm nay</button>
-          <button type="button" class="btn" onClick={() => setSetups({ ...setups, [asset]: emptySetup(day) })}>Xoá, nhập mới</button>
-        </div>
-      )}
-
       {step === 'input' && (
         <>
           <LevelForm setup={setup} onChange={(next) => setSetups({ ...setups, [asset]: next })} />
@@ -145,8 +154,8 @@ export function AnalysisView() {
               {warnings.map((w) => <li key={w}>{w}</li>)}
             </ul>
           )}
-          <CopyButton primary label="Copy lời nhắc setup" text={() => setupPrompt(asset, { ...setup, day }, approved)} onCopy={countCall} />
-          <p class="sub">Dán vào một chat mới trên Claude, rồi quay lại tab Setup.</p>
+          <CopyButton primary label="Copy lời nhắc setup" text={() => setupPrompt(asset, { ...setup, day }, price, approved)} />
+          <p class="sub">Claude đọc lại 7 ngày trước, không tốn lượt TradingView. Đã có bảng thì mức mới thêm vẫn hiện ngay trên sơ đồ; copy lại nếu muốn Claude nhận định mức đó.</p>
         </>
       )}
 
@@ -168,9 +177,30 @@ export function AnalysisView() {
                   : 'Chưa lấy được giá trực tiếp, đang dùng giá trong kết quả của Claude'}
             </p>
           )}
-          {!result && <p class="sub">Chưa có bảng từ Claude, đang hiện các mức bạn nhập.</p>}
-          {zones.length === 0 && <p class="why">Chưa có mức nào. Nhập ở bước "Nhập mức".</p>}
-          <SetupOverview zones={zones} price={price} valueArea={valueArea} bands={bands} onOpen={openZone} />
+          {zones.length === 0 && <p class="why">Chưa setup cho hôm nay ({day}). Vào "Nhập mức" để bắt đầu.</p>}
+          {zones.length > 0 && !result && <p class="sub">Chưa có bảng từ Claude, đang hiện các mức bạn nhập.</p>}
+          {result?.recap && (
+            <div class="recap">
+              <b>Từ các ngày trước</b>
+              <p>{result.recap}</p>
+            </div>
+          )}
+          <SetupOverview zones={zones} price={price} valueArea={valueArea} bands={bands} onOpen={openZone}>
+            {near && price !== undefined && (
+              <div class="read-action">
+                <CopyButton
+                  primary
+                  label="Đọc nến · copy lời nhắc"
+                  text={() => readPrompt(asset, day, rows, { price: edgeFor(near, price), label: zoneLabel(near) }, price, approved)}
+                  onCopy={countCall}
+                />
+                <p class="sub">
+                  Vùng gần nhất: <b>{zoneLabel(near)} {zoneTitle(near)}</b>. Tốn 1 lượt TradingView.
+                </p>
+              </div>
+            )}
+          </SetupOverview>
+          <button type="button" class="btn" onClick={() => setStep('input')}>+ Thêm mức</button>
           {result && result.missing.length > 0 && (
             <details class="warn">
               <summary>{result.missing.length} điều cần bổ sung</summary>
@@ -184,7 +214,7 @@ export function AnalysisView() {
 
       {step === 'read' && (
         <>
-          {!read && <p class="why">Chưa có. Vào bước Setup, chạm vào mức giá đang tới rồi copy lời nhắc đọc nến.</p>}
+          {!read && <p class="why">Chưa có. Vào bước Setup và bấm "Đọc nến · copy lời nhắc".</p>}
           {read && (
             <>
               <h2>Tại {read.level}</h2>

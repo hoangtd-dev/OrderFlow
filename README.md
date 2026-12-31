@@ -29,4 +29,4 @@ Vercel → Storage → Neon (gói Free), kết nối với dự án (cần biế
 
 Địa chỉ connector chứa mã bí mật, ai có nó đọc được cả lịch sử trade. Đừng chia sẻ.
 
-TradingView Essential: tài liệu MCP ghi 10 lượt/ngày. Script Pine trên biểu đồ không tốn lượt (script nằm trong `src/analysis/pine.ts`, cũng có trong lời nhắc đọc nến).
+Chỉ "Đọc nến" gọi TradingView; lập setup thì không. TradingView Essential: tài liệu MCP ghi 10 lượt/ngày. Script Pine trên biểu đồ không tốn lượt (script nằm trong `src/analysis/pine.ts`, cũng có trong lời nhắc đọc nến).

@@ -36,3 +36,13 @@ export async function fetchQuote(source: Source): Promise<Quote> {
   if (!(quote.price > 0) || !Number.isFinite(quote.at)) throw new Error('Dữ liệu giá không hợp lệ');
   return quote;
 }
+
+/** Đỉnh/đáy từng giờ kể từ `since`, để biết mức đã bị chạm lúc app đóng. Chỉ BTC có nguồn miễn phí. */
+export async function fetchRanges(asset: AssetId, since: number): Promise<{ time: number; high: number; low: number }[]> {
+  if (asset !== 'BTC') return [];
+  const res = await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=1000&startTime=${since}`, {
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!res.ok) throw new Error(`Lỗi ${res.status}`);
+  return ((await res.json()) as [number, string, string, string][]).map(([time, , high, low]) => ({ time, high: Number(high), low: Number(low) }));
+}

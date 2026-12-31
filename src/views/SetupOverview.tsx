@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { distancePct, edgeFor, formatPct, formatPrice, type Zone } from '../analysis/setup';
 import { PriceChart, type Band } from './PriceChart';
 
@@ -7,12 +8,14 @@ interface Props {
   valueArea?: { low: number; high: number };
   bands: Band[];
   onOpen: (zone: Zone) => void;
+  /** Nút hành động đặt ngay trên sơ đồ. */
+  children?: ComponentChildren;
 }
 
 export const zoneTitle = (z: Zone) => (z.high === z.low ? formatPrice(z.high) : `${formatPrice(z.low)} – ${formatPrice(z.high)}`);
 export const zoneLabel = (z: Zone) => [...new Set(z.rows.map((r) => r.label))].join(' · ');
 
-export function SetupOverview({ zones, price, valueArea, bands, onOpen }: Props) {
+export function SetupOverview({ zones, price, valueArea, bands, onOpen, children }: Props) {
   const gap = (z: Zone) => distancePct(edgeFor(z, price!), price!);
   const above = price === undefined ? undefined : [...zones].reverse().find((z) => z.low > price);
   const below = price === undefined ? undefined : zones.find((z) => z.high < price);
@@ -44,6 +47,7 @@ export function SetupOverview({ zones, price, valueArea, bands, onOpen }: Props)
           </div>
         </div>
       )}
+      {children}
       <PriceChart zones={zones} price={price} bands={bands} onOpen={onOpen} />
     </>
   );
