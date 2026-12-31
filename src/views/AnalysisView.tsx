@@ -3,12 +3,13 @@ import type { AssetId, InboxItem, Lesson, ReadResult, SetupResult } from '../../
 import { ASSET_OPTIONS, ASSETS, VISIBLE_ASSETS } from '../analysis/assets';
 import { markTouched, setupFor, type Range } from '../analysis/carry';
 import { classify } from '../analysis/classify';
+import { fetchHistory } from '../analysis/journal';
 import { fetchRanges } from '../analysis/price';
+import { countReads, type Usage } from '../analysis/usage';
 import { fetchInbox, mergeInbox, newCode } from '../analysis/inbox';
 import { readPrompt, setupPrompt } from '../analysis/prompt';
 import { edgeFor, levelsOf, mergeRows, nearestZone, toPrice, today, warningsOf, zonesOf, type Setups, type Zone } from '../analysis/setup';
 import { CopyButton } from '../components/CopyButton';
-import { Segmented, type Option } from '../components/Segmented';
 import { useLivePrice } from '../hooks/useLivePrice';
 import { usePersisted } from '../hooks/usePersisted';
 import { LevelForm } from './LevelForm';
@@ -19,7 +20,7 @@ import { ZoneDetail } from './ZoneDetail';
 type Step = 'input' | 'table' | 'read';
 
 const DAILY_CALLS = 10;
-const STEPS: Option<Step>[] = [
+const STEPS: { value: Step; label: string }[] = [
   { value: 'input', label: 'Nhập mức' },
   { value: 'table', label: 'Setup' },
   { value: 'read', label: 'Đọc nến' },
@@ -29,11 +30,11 @@ const clock = (ms: number) => new Date(ms).toLocaleTimeString('vi-VN', { hour: '
 export function AnalysisView() {
   const [savedAsset, setAsset] = usePersisted<AssetId>('asset', 'BTC');
   const asset = VISIBLE_ASSETS.includes(savedAsset) ? savedAsset : 'BTC';
-  const [step, setStep] = usePersisted<Step>('step', 'input');
+  const [step, setStep] = useState<Step>('table');
   const [setups, setSetups] = usePersisted<Setups>('setups', {});
   const [results, setResults] = usePersisted<Record<string, InboxItem>>('results', {});
   const [code] = usePersisted<string>('code', newCode());
-  const [usage, setUsage] = usePersisted('usage', { day: today(), count: 0 });
+  const [usage, setUsage] = usePersisted<Usage>('usage', { day: today(), reads: [] });
   const [status, setStatus] = useState('');
   const [lessons] = usePersisted<Lesson[]>('lessons', []);
   const approved = lessons.filter((l) => l.status === 'approved').map((l) => l.text);
@@ -42,9 +43,7 @@ export function AnalysisView() {
   // Mỗi ngày một setup riêng: sang ngày mới thì bắt đầu từ trống.
   // Riêng mức khung 1h trở lên được mang sang cho tới khi giá chạm.
   const setup = setupFor(setups[asset], day);
-  const used = usage.day === day ? usage.count : 0;
-  const setUsed = (count: number) => setUsage({ day, count: Math.max(0, count) });
-  const countCall = () => setUsed(used + 1);
+  const used = usage.day === day ? (usage.reads?.length ?? 0) : 0;
 
   const savedSetup = results[`setup:${asset}`];
   const savedRead = results[`read:${asset}`];
@@ -57,11 +56,16 @@ export function AnalysisView() {
     try {
       const items = await fetchInbox(code);
       setResults((saved) => mergeInbox(saved, items));
+      const now = today();
+      setUsage((u) => countReads(u, items, now));
       setStatus(`Cập nhật lúc ${clock(Date.now())}`);
+      // Redis chỉ giữ lần đọc mới nhất; Neon (nếu có) cho biết đủ các lần trong ngày.
+      const history = await fetchHistory(code, now, now).catch(() => null);
+      if (history) setUsage((u) => countReads(u, history.analyses, now));
     } catch {
       setStatus('Không lấy được kết quả mới, đang hiện bản lưu trên máy.');
     }
-  }, [code, setResults]);
+  }, [code, setResults, setUsage]);
 
   useEffect(() => {
     refresh();
@@ -131,20 +135,24 @@ export function AnalysisView() {
 
   return (
     <section>
-      <div class="group">
-        <Segmented label="Tài sản" options={ASSET_OPTIONS} value={asset} onChange={setAsset} />
-      </div>
-      <div class="group">
-        <Segmented label="Bước" options={STEPS} value={step} onChange={setStep} />
-      </div>
-      {ASSETS[asset].note && <p class="sub note">{ASSETS[asset].note}</p>}
-      <div class="usage">
-        <span>
-          Lượt TradingView hôm nay: <b>{used}/{DAILY_CALLS}</b> (ước tính)
+      <div class="toolbar">
+        <select class="pick" aria-label="Tài sản" value={asset} onChange={(e) => setAsset(e.currentTarget.value as AssetId)}>
+          {ASSET_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>{o.label}</option>
+          ))}
+        </select>
+        <select class="pick" aria-label="Màn hình phân tích" value={step} onChange={(e) => setStep(e.currentTarget.value as Step)}>
+          {STEPS.map((o) => (
+            <option key={o.value} value={o.value}>{o.label}</option>
+          ))}
+        </select>
+        <span class={used >= DAILY_CALLS ? 'quota full' : 'quota'} title="Lượt TradingView hôm nay">
+          TV {used}/{DAILY_CALLS}
         </span>
-        <button type="button" class="icon-btn" aria-label="Bớt một lượt" onClick={() => setUsed(used - 1)}>−</button>
-        <button type="button" class="icon-btn" aria-label="Thêm một lượt" onClick={() => setUsed(used + 1)}>+</button>
+        <button type="button" class="icon-btn" aria-label="Làm mới" onClick={refresh}>↻</button>
       </div>
+      <p class="sub status" aria-live="polite">{status}</p>
+      {ASSETS[asset].note && <p class="sub">{ASSETS[asset].note}</p>}
 
       {step === 'input' && (
         <>
@@ -157,13 +165,6 @@ export function AnalysisView() {
           <CopyButton primary label="Copy lời nhắc setup" text={() => setupPrompt(asset, { ...setup, day }, price, approved)} />
           <p class="sub">Claude đọc lại 7 ngày trước, không tốn lượt TradingView. Đã có bảng thì mức mới thêm vẫn hiện ngay trên sơ đồ; copy lại nếu muốn Claude nhận định mức đó.</p>
         </>
-      )}
-
-      {step !== 'input' && (
-        <div class="sync">
-          <span class="sub" aria-live="polite">{status}</span>
-          <button type="button" class="link" onClick={refresh}>↻ Làm mới</button>
-        </div>
       )}
 
       {step === 'table' && (
@@ -192,7 +193,7 @@ export function AnalysisView() {
                   primary
                   label="Đọc nến · copy lời nhắc"
                   text={() => readPrompt(asset, day, rows, { price: edgeFor(near, price), label: zoneLabel(near) }, price, approved)}
-                  onCopy={countCall}
+                 
                 />
                 <p class="sub">
                   Vùng gần nhất: <b>{zoneLabel(near)} {zoneTitle(near)}</b>. Tốn 1 lượt TradingView.
@@ -200,6 +201,11 @@ export function AnalysisView() {
               </div>
             )}
           </SetupOverview>
+          {read && (
+            <button type="button" class="btn" onClick={() => setStep('read')}>
+              Xem kết quả đọc nến lúc {clock(Date.parse(savedRead.receivedAt))}
+            </button>
+          )}
           <button type="button" class="btn" onClick={() => setStep('input')}>+ Thêm mức</button>
           {result && result.missing.length > 0 && (
             <details class="warn">

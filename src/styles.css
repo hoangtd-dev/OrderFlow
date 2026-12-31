@@ -85,9 +85,6 @@ h2 { font-size: 16px; margin: 24px 0 10px; }
 .icon-btn { flex: none; min-width: 44px; height: 44px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; font-size: 20px; }
 .block { border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 2px; margin-bottom: 6px; }
 .note { margin-top: 8px; }
-.usage .icon-btn { min-width: 36px; height: 36px; font-size: 16px; }
-.usage { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 13px; color: var(--mute); }
-.usage span { flex: 1; }
 .warn { list-style-position: inside; font-size: 13px; color: var(--wait); border: 1px solid currentColor; border-radius: 12px; padding: 10px 12px; margin-top: 12px; }
 .sync { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .link { flex: none; min-height: 44px; background: none; border: 0; color: var(--accent); font-weight: 600; font-size: 13px; }
@@ -165,6 +162,13 @@ h2 { font-size: 16px; margin: 24px 0 10px; }
 .field.tf { flex: none; width: 80px; padding: 8px 6px; }
 .field.tf.higher { border-color: var(--accent); color: var(--accent); font-weight: 700; }
 .touched { color: var(--wait); margin-bottom: 6px; }
+
+/* Thanh chọn gọn của trang Phân tích */
+.toolbar { display: flex; align-items: center; gap: 8px; padding-top: 12px; }
+.pick { min-height: 44px; font: inherit; font-size: 16px; font-weight: 700; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0 8px; }
+.quota { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--mute); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.quota.full { color: var(--down); }
+.status { min-height: 20px; font-size: 11px; text-align: right; }
 
 /* Nhật ký */
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 6px; }
