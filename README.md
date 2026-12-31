@@ -18,9 +18,9 @@ App tạo lời nhắc → bạn dán vào Claude → Claude gọi TradingView M
 1. `npx vercel login` rồi `npx vercel`.
 2. Vercel → Storage → Upstash Redis (gói Free), kết nối với dự án. Cần `KV_REST_API_URL` + `KV_REST_API_TOKEN` (hoặc cặp `UPSTASH_REDIS_REST_*`).
 3. `npx vercel --prod`, mở tên miền chính trên điện thoại, thêm vào màn hình chính.
-4. Trong app: Phân tích → Copy địa chỉ connector. Trên claude.ai: Settings → Connectors → Add custom connector.
+4. Trên claude.ai: Settings → Connectors → Add custom connector, địa chỉ `https://TEN-MIEN/api/mcp/MA`. `MA` là giá trị `orderflow:code` (bỏ dấu ngoặc kép) trong localStorage của app.
 5. Kiểm tra connector TradingView đang bật trong chat.
 
 Địa chỉ connector chứa mã bí mật của hộp thư, đừng chia sẻ. Kết quả giữ trên máy chủ 7 ngày.
 
-TradingView Essential: tài liệu MCP ghi 10 lượt/ngày. Script Pine trên biểu đồ không tốn lượt.
+TradingView Essential: tài liệu MCP ghi 10 lượt/ngày. Script Pine trên biểu đồ không tốn lượt (script nằm trong `src/analysis/pine.ts`, cũng có trong lời nhắc đọc nến).

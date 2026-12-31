@@ -3,8 +3,7 @@ import { ASSET_IDS } from '../../shared/assets';
 import type { AssetId, InboxItem, ReadResult, SetupResult } from '../../shared/schema';
 import { ASSETS } from '../analysis/assets';
 import { classify } from '../analysis/classify';
-import { connectorUrl, fetchInbox, mergeInbox, newCode } from '../analysis/inbox';
-import { PINE_SCRIPT } from '../analysis/pine';
+import { fetchInbox, mergeInbox, newCode } from '../analysis/inbox';
 import { readPrompt, setupPrompt } from '../analysis/prompt';
 import { distancePct, emptySetup, isNear, levelsOf, today, warningsOf, type Level, type Setups } from '../analysis/setup';
 import { CopyButton } from '../components/CopyButton';
@@ -176,11 +175,6 @@ export function AnalysisView() {
         </>
       )}
 
-      <h2>Cài đặt một lần</h2>
-      <CopyButton label="Copy script TradingView (không tốn lượt)" text={() => PINE_SCRIPT} />
-      <p class="sub">Dán vào Pine Editor rồi "Add to chart" trên khung 5p để xem delta và case ngay trên biểu đồ.</p>
-      <CopyButton label="Copy địa chỉ connector Claude" text={() => connectorUrl(code)} />
-      <p class="sub">claude.ai → Settings → Connectors → Add custom connector. Giữ kín địa chỉ này.</p>
     </section>
   );
 }
