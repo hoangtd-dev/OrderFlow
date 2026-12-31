@@ -25,39 +25,39 @@ export const DELTA_LABEL: Record<Delta, string> = {
 export const PRICE_LABEL: Record<Price, string> = { up: 'Giá tăng', flat: 'Giá đứng yên', down: 'Giá giảm' };
 export const VOLUME_LABEL: Record<Volume, string> = { strong: 'Volume mạnh', medium: 'Volume trung bình', weak: 'Volume yếu' };
 
-type Row = [Delta, Price, Volume, Lean, verdict: string, reason: string, bubble: string];
+type Row = [Delta, Price, Volume, Lean, verdict: string, outlook: string, bubble: string];
 
 // Thứ tự dòng quyết định số case, đừng đảo: 18 dòng đầu là 1–18,
 // các dòng sau là 32 trở đi (19–31 dành cho vị trí và phá vỡ).
 const SIGNAL_ROWS: Row[] = [
-  ['positive', 'up', 'strong', 'up', 'Dễ tăng tiếp', 'Lực mua thật', 'Xanh lớn'],
-  ['positive', 'up', 'weak', 'wait', 'Tăng nhưng dễ hồi lại', 'Đường trống', 'Xanh nhỏ / không'],
-  ['positive', 'flat', 'strong', 'down', 'Dễ giảm nếu ở kháng cự', 'Mua bị hấp thụ', 'Xanh lớn'],
-  ['positive', 'flat', 'weak', 'wait', 'Chờ', 'Mua lèo tèo', 'Không'],
-  ['positive', 'down', 'strong', 'down', 'Dễ giảm tiếp', 'Người mua kẹt nặng', 'Xanh lớn'],
-  ['positive', 'down', 'weak', 'wait', 'Hơi yếu, chờ', 'Thiếu lệnh mua chờ', 'Xanh nhỏ / không'],
-  ['negative', 'down', 'strong', 'down', 'Dễ giảm tiếp', 'Lực bán thật', 'Đỏ lớn'],
-  ['negative', 'down', 'weak', 'wait', 'Giảm nhưng dễ hồi lại', 'Đường trống', 'Đỏ nhỏ / không'],
-  ['negative', 'flat', 'strong', 'up', 'Dễ tăng nếu ở hỗ trợ', 'Bán bị hấp thụ', 'Đỏ lớn'],
-  ['negative', 'flat', 'weak', 'wait', 'Chờ', 'Bán lèo tèo', 'Không'],
-  ['negative', 'up', 'strong', 'up', 'Dễ tăng tiếp', 'Người bán kẹt nặng', 'Đỏ lớn'],
-  ['negative', 'up', 'weak', 'wait', 'Hơi mạnh, chờ', 'Thiếu lệnh bán chờ', 'Đỏ nhỏ / không'],
-  ['zero', 'up', 'strong', 'up', 'Nghiêng tăng', 'Phe mua thắng sau giằng co', 'Xanh + đỏ'],
-  ['zero', 'up', 'weak', 'wait', 'Dễ hồi lại', 'Tăng thiếu lực', 'Không'],
-  ['zero', 'flat', 'strong', 'wait', 'Sắp chạy, chưa rõ hướng', 'Tranh chấp lớn', 'Xanh + đỏ'],
-  ['zero', 'flat', 'weak', 'wait', 'Đứng ngoài', 'Thị trường ngủ', 'Không'],
-  ['zero', 'down', 'strong', 'down', 'Nghiêng giảm', 'Phe bán thắng sau giằng co', 'Xanh + đỏ'],
-  ['zero', 'down', 'weak', 'wait', 'Dễ hồi lại', 'Giảm thiếu lực', 'Không'],
+  ['positive', 'up', 'strong', 'up', 'Mua chủ động mạnh, giá lên theo', 'Dễ tăng tiếp', 'Xanh lớn'],
+  ['positive', 'up', 'weak', 'wait', 'Mua chủ động ít, giá vẫn lên', 'Tăng nhưng dễ hồi lại', 'Xanh nhỏ / không'],
+  ['positive', 'flat', 'strong', 'down', 'Mua chủ động mạnh, giá không lên', 'Dễ giảm nếu ở kháng cự', 'Xanh lớn'],
+  ['positive', 'flat', 'weak', 'wait', 'Mua chủ động ít, giá đứng yên', 'Chờ', 'Không'],
+  ['positive', 'down', 'strong', 'down', 'Mua chủ động mạnh, giá lại xuống', 'Dễ giảm tiếp', 'Xanh lớn'],
+  ['positive', 'down', 'weak', 'wait', 'Mua chủ động ít, giá xuống', 'Hơi yếu, chờ', 'Xanh nhỏ / không'],
+  ['negative', 'down', 'strong', 'down', 'Bán chủ động mạnh, giá xuống theo', 'Dễ giảm tiếp', 'Đỏ lớn'],
+  ['negative', 'down', 'weak', 'wait', 'Bán chủ động ít, giá vẫn xuống', 'Giảm nhưng dễ hồi lại', 'Đỏ nhỏ / không'],
+  ['negative', 'flat', 'strong', 'up', 'Bán chủ động mạnh, giá không xuống', 'Dễ tăng nếu ở hỗ trợ', 'Đỏ lớn'],
+  ['negative', 'flat', 'weak', 'wait', 'Bán chủ động ít, giá đứng yên', 'Chờ', 'Không'],
+  ['negative', 'up', 'strong', 'up', 'Bán chủ động mạnh, giá lại lên', 'Dễ tăng tiếp', 'Đỏ lớn'],
+  ['negative', 'up', 'weak', 'wait', 'Bán chủ động ít, giá lên', 'Hơi mạnh, chờ', 'Đỏ nhỏ / không'],
+  ['zero', 'up', 'strong', 'up', 'Hai bên giằng co, giá lên', 'Nghiêng tăng', 'Xanh + đỏ'],
+  ['zero', 'up', 'weak', 'wait', 'Giá lên, hai bên đều giao dịch ít', 'Dễ hồi lại', 'Không'],
+  ['zero', 'flat', 'strong', 'wait', 'Hai bên đánh mạnh, giá đứng yên', 'Sắp chạy, chưa rõ hướng', 'Xanh + đỏ'],
+  ['zero', 'flat', 'weak', 'wait', 'Hai bên đều ít, giá đứng yên', 'Đứng ngoài', 'Không'],
+  ['zero', 'down', 'strong', 'down', 'Hai bên giằng co, giá xuống', 'Nghiêng giảm', 'Xanh + đỏ'],
+  ['zero', 'down', 'weak', 'wait', 'Giá xuống, hai bên đều giao dịch ít', 'Dễ hồi lại', 'Không'],
   // Volume trung bình: case 32–40.
-  ['positive', 'up', 'medium', 'up', 'Nghiêng tăng, chờ xác nhận', 'Lực mua vừa phải', 'Xanh vừa'],
-  ['positive', 'flat', 'medium', 'wait', 'Chờ, để ý kháng cự', 'Mua bắt đầu bị cản', 'Xanh vừa'],
-  ['positive', 'down', 'medium', 'wait', 'Nghiêng yếu, chờ xác nhận', 'Người mua bắt đầu kẹt', 'Xanh vừa'],
-  ['negative', 'down', 'medium', 'down', 'Nghiêng giảm, chờ xác nhận', 'Lực bán vừa phải', 'Đỏ vừa'],
-  ['negative', 'flat', 'medium', 'wait', 'Chờ, để ý hỗ trợ', 'Bán bắt đầu bị cản', 'Đỏ vừa'],
-  ['negative', 'up', 'medium', 'wait', 'Nghiêng mạnh, chờ xác nhận', 'Người bán bắt đầu kẹt', 'Đỏ vừa'],
-  ['zero', 'up', 'medium', 'wait', 'Tăng nhẹ, chờ thêm', 'Phe mua nhỉnh hơn', 'Xanh + đỏ'],
-  ['zero', 'flat', 'medium', 'wait', 'Đứng ngoài', 'Cân bằng, chưa ai thắng', 'Không'],
-  ['zero', 'down', 'medium', 'wait', 'Giảm nhẹ, chờ thêm', 'Phe bán nhỉnh hơn', 'Xanh + đỏ'],
+  ['positive', 'up', 'medium', 'up', 'Mua chủ động vừa, giá lên theo', 'Nghiêng tăng, chờ xác nhận', 'Xanh vừa'],
+  ['positive', 'flat', 'medium', 'wait', 'Mua chủ động vừa, giá không lên', 'Chờ, để ý kháng cự', 'Xanh vừa'],
+  ['positive', 'down', 'medium', 'wait', 'Mua chủ động vừa, giá lại xuống', 'Nghiêng yếu, chờ xác nhận', 'Xanh vừa'],
+  ['negative', 'down', 'medium', 'down', 'Bán chủ động vừa, giá xuống theo', 'Nghiêng giảm, chờ xác nhận', 'Đỏ vừa'],
+  ['negative', 'flat', 'medium', 'wait', 'Bán chủ động vừa, giá không xuống', 'Chờ, để ý hỗ trợ', 'Đỏ vừa'],
+  ['negative', 'up', 'medium', 'wait', 'Bán chủ động vừa, giá lại lên', 'Nghiêng mạnh, chờ xác nhận', 'Đỏ vừa'],
+  ['zero', 'up', 'medium', 'wait', 'Hai bên ngang nhau, giá nhích lên', 'Tăng nhẹ, chờ thêm', 'Xanh + đỏ'],
+  ['zero', 'flat', 'medium', 'wait', 'Hai bên ngang nhau, giá đứng yên', 'Đứng ngoài, chưa ai thắng', 'Không'],
+  ['zero', 'down', 'medium', 'wait', 'Hai bên ngang nhau, giá nhích xuống', 'Giảm nhẹ, chờ thêm', 'Xanh + đỏ'],
 ];
 
 export const SIGNAL_CASES: SignalCase[] = SIGNAL_ROWS.map(

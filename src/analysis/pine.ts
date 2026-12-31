@@ -45,7 +45,7 @@ if barstate.islast
     cell(1, 0, "Δ%")
     cell(2, 0, "Vol x")
     cell(3, 0, "Case")
-    cell(4, 0, "Nghiêng về")
+    cell(4, 0, "Diễn biến")
     for i = 1 to 6
         cell(0, i, str.format_time(time[i], "HH:mm", "Asia/Ho_Chi_Minh"))
         cell(1, i, str.tostring(share[i] * 100, "#"))

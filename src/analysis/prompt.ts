@@ -55,7 +55,7 @@ ${COMMON}`;
 }
 
 export function readPrompt(asset: AssetId, day: string, rows: Level[], near: Level, price?: number, lessons: string[] = []): string {
-  const legend = SIGNAL_CASES.map((c) => `${c.id}=${c.verdict}`).join('; ');
+  const legend = SIGNAL_CASES.map((c) => `${c.id}=${c.verdict} (${c.detail})`).join('; ');
   return `Đọc nến 5p cho ${asset} (${ASSETS[asset].symbol}).
 
 ${price === undefined ? '' : `Giá app đang thấy: ${price}. `}Vùng gần nhất: ${near.label} ${near.price}.
