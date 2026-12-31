@@ -83,3 +83,34 @@ export const distancePct = (level: number, price: number) => ((level - price) / 
 export const isNear = (level: number, price: number) => Math.abs(distancePct(level, price)) <= 0.2;
 
 export type Setups = Partial<Record<AssetId, Setup>>;
+
+export interface Row extends Level {
+  hold?: string;
+  fail?: string;
+}
+
+/** Các mức sát nhau (≤ 0,1%) gộp thành một vùng, xếp từ cao xuống thấp. */
+export interface Zone {
+  high: number;
+  low: number;
+  rows: Row[];
+}
+
+export function zonesOf(rows: Row[]): Zone[] {
+  const zones: Zone[] = [];
+  for (const row of [...rows].sort((a, b) => b.price - a.price)) {
+    const last = zones[zones.length - 1];
+    // So với đỉnh vùng để một chuỗi mức gần nhau không kéo vùng dài mãi.
+    if (last && (last.high - row.price) / last.high <= 0.001) {
+      last.rows.push(row);
+      last.low = row.price;
+    } else zones.push({ high: row.price, low: row.price, rows: [row] });
+  }
+  return zones;
+}
+
+/** Cạnh của vùng gần giá nhất; bằng chính giá nếu giá đang nằm trong vùng. */
+export const edgeFor = (z: Zone, price: number) => Math.min(Math.max(price, z.low), z.high);
+
+export const formatPrice = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 5 });
+export const formatPct = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(2)}%`;

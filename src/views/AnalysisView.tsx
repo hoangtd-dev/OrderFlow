@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ASSET_IDS } from '../../shared/assets';
 import type { AssetId, InboxItem, ReadResult, SetupResult } from '../../shared/schema';
 import { ASSETS } from '../analysis/assets';
 import { classify } from '../analysis/classify';
 import { fetchInbox, mergeInbox, newCode } from '../analysis/inbox';
 import { readPrompt, setupPrompt } from '../analysis/prompt';
-import { distancePct, emptySetup, isNear, levelsOf, today, warningsOf, type Level, type Setups } from '../analysis/setup';
+import { emptySetup, levelsOf, toPrice, today, warningsOf, zonesOf, type Setups, type Zone } from '../analysis/setup';
 import { CopyButton } from '../components/CopyButton';
 import { Segmented, type Option } from '../components/Segmented';
 import { usePersisted } from '../hooks/usePersisted';
 import { LevelForm } from './LevelForm';
+import { SetupOverview, zoneLabel } from './SetupOverview';
+import { ZoneDetail } from './ZoneDetail';
 
 type Step = 'input' | 'table' | 'read';
 
@@ -63,8 +65,39 @@ export function AnalysisView() {
     return () => document.removeEventListener('visibilitychange', onShow);
   }, [refresh]);
 
-  const rows: (Level | SetupResult['levels'][number])[] = result ? [...result.levels].sort((a, b) => b.price - a.price) : levelsOf(setup);
+  const zones = zonesOf(result ? result.levels : levelsOf(setup));
+  const [vah, val] = [toPrice(setup.vah), toPrice(setup.val)];
+  const valueArea = vah !== null && val !== null && setup.day === day ? { low: val, high: vah } : undefined;
   const warnings = warningsOf(setup, price);
+
+  // Trang chi tiết dùng history để nút Back của điện thoại quay lại đúng chỗ.
+  const [opened, setOpened] = useState<number | null>(null);
+  const scroll = useRef(0);
+  const openZone = (z: Zone) => {
+    scroll.current = scrollY;
+    history.pushState({ zone: z.high }, '');
+    setOpened(z.high);
+  };
+  useEffect(() => {
+    const onPop = () => setOpened(null);
+    addEventListener('popstate', onPop);
+    return () => removeEventListener('popstate', onPop);
+  }, []);
+  useLayoutEffect(() => scrollTo(0, opened === null ? scroll.current : 0), [opened]);
+  const zone = zones.find((z) => z.high === opened);
+
+  if (zone) {
+    const row = zone.rows[0];
+    return (
+      <ZoneDetail
+        zone={zone}
+        price={price}
+        prompt={() => readPrompt(asset, day, row.price, zoneLabel(zone))}
+        onCopy={countCall}
+        onBack={() => history.back()}
+      />
+    );
+  }
 
   return (
     <section>
@@ -105,46 +138,31 @@ export function AnalysisView() {
       )}
 
       {step !== 'input' && (
-        <>
-          <button type="button" class="btn" onClick={refresh}>Lấy kết quả mới</button>
-          <p class="sub" aria-live="polite">{status}</p>
-        </>
+        <div class="sync">
+          <span class="sub" aria-live="polite">{status}</span>
+          <button type="button" class="link" onClick={refresh}>↻ Làm mới</button>
+        </div>
       )}
 
       {step === 'table' && (
         <>
-          {result && <p class="sub">Giá lúc lập bảng: {result.price} · {clock(Date.parse(savedSetup.receivedAt))}</p>}
           {!result && <p class="sub">Chưa có bảng từ Claude, đang hiện các mức bạn nhập.</p>}
-          {rows.length === 0 && <p class="why">Chưa có mức nào. Nhập ở bước "Nhập mức".</p>}
-          <div class="list">
-            {rows.map((row) => (
-              <article key={`${row.label}${row.price}`} class={price && isNear(row.price, price) ? 'level near' : 'level'}>
-                <div class="level-head">
-                  <b>{row.price}</b>
-                  <span>{row.label}</span>
-                  {price && <span class="num">{distancePct(row.price, price).toFixed(2)}%</span>}
-                </div>
-                {'fail' in row && (
-                  <dl>
-                    <dt>Giữ</dt><dd>{row.hold}</dd>
-                    <dt>Thủng</dt><dd>{row.fail}</dd>
-                  </dl>
-                )}
-                <CopyButton label="Copy lời nhắc đọc nến" text={() => readPrompt(asset, day, row.price, row.label)} onCopy={countCall} />
-              </article>
-            ))}
-          </div>
+          {zones.length === 0 && <p class="why">Chưa có mức nào. Nhập ở bước "Nhập mức".</p>}
+          <SetupOverview zones={zones} price={price} valueArea={valueArea} onOpen={openZone} />
           {result && result.missing.length > 0 && (
-            <ul class="warn">
-              {result.missing.map((m) => <li key={m}>{m}</li>)}
-            </ul>
+            <details class="warn">
+              <summary>{result.missing.length} điều cần bổ sung</summary>
+              <ul>
+                {result.missing.map((m) => <li key={m}>{m}</li>)}
+              </ul>
+            </details>
           )}
         </>
       )}
 
       {step === 'read' && (
         <>
-          {!read && <p class="why">Chưa có. Vào bước Setup, bấm "Copy lời nhắc đọc nến" ở mức giá đang tới.</p>}
+          {!read && <p class="why">Chưa có. Vào bước Setup, chạm vào mức giá đang tới rồi copy lời nhắc đọc nến.</p>}
           {read && (
             <>
               <h2>Tại {read.level}</h2>

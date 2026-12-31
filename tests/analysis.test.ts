@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { classify } from '../src/analysis/classify';
 import { PINE_SCRIPT } from '../src/analysis/pine';
 import { readPrompt, setupPrompt } from '../src/analysis/prompt';
-import { emptySetup, levelsOf, toPrice, warningsOf } from '../src/analysis/setup';
+import { emptySetup, levelsOf, toPrice, warningsOf, zonesOf } from '../src/analysis/setup';
 
 const setup = { ...emptySetup('2026-12-31'), vah: '96,000', poc: '95000', val: '94000', supports: ['93500', ''], notes: 'x' };
 const candle = { open: 100, close: 110, volume: 200, delta: 60, avgVolume: 100, avgBody: 10 };
@@ -17,6 +17,13 @@ describe('setup', () => {
     expect(warningsOf(setup)).toEqual([]);
     expect(warningsOf({ ...setup, vah: '1' }).join()).toContain('sai thứ tự');
     expect(warningsOf(setup, 93000).join()).toContain('hỗ trợ');
+  });
+});
+
+describe('zonesOf', () => {
+  it('gộp mức sát nhau, không nối chuỗi quá 0,1%', () => {
+    const zones = zonesOf([100, 99.92, 99.84, 98].map((price) => ({ price, label: 'x' })));
+    expect(zones.map((z) => [z.high, z.low])).toEqual([[100, 99.92], [99.84, 99.84], [98, 98]]);
   });
 });
 
