@@ -1,6 +1,6 @@
 export type Delta = 'positive' | 'zero' | 'negative';
 export type Price = 'up' | 'flat' | 'down';
-export type Volume = 'strong' | 'weak';
+export type Volume = 'strong' | 'medium' | 'weak';
 export type Lean = 'up' | 'down' | 'wait';
 
 export interface Case {
@@ -23,11 +23,12 @@ export const DELTA_LABEL: Record<Delta, string> = {
   negative: 'Delta âm',
 };
 export const PRICE_LABEL: Record<Price, string> = { up: 'Giá tăng', flat: 'Giá đứng yên', down: 'Giá giảm' };
-export const VOLUME_LABEL: Record<Volume, string> = { strong: 'Volume mạnh', weak: 'Volume yếu' };
+export const VOLUME_LABEL: Record<Volume, string> = { strong: 'Volume mạnh', medium: 'Volume trung bình', weak: 'Volume yếu' };
 
 type Row = [Delta, Price, Volume, Lean, verdict: string, reason: string, bubble: string];
 
-// Thứ tự dòng quyết định số case (1–18), đừng đảo.
+// Thứ tự dòng quyết định số case, đừng đảo: 18 dòng đầu là 1–18,
+// các dòng sau là 32 trở đi (19–31 dành cho vị trí và phá vỡ).
 const SIGNAL_ROWS: Row[] = [
   ['positive', 'up', 'strong', 'up', 'Dễ tăng tiếp', 'Lực mua thật', 'Xanh lớn'],
   ['positive', 'up', 'weak', 'wait', 'Tăng nhưng dễ hồi lại', 'Đường trống', 'Xanh nhỏ / không'],
@@ -47,11 +48,21 @@ const SIGNAL_ROWS: Row[] = [
   ['zero', 'flat', 'weak', 'wait', 'Đứng ngoài', 'Thị trường ngủ', 'Không'],
   ['zero', 'down', 'strong', 'down', 'Nghiêng giảm', 'Phe bán thắng sau giằng co', 'Xanh + đỏ'],
   ['zero', 'down', 'weak', 'wait', 'Dễ hồi lại', 'Giảm thiếu lực', 'Không'],
+  // Volume trung bình: case 32–40.
+  ['positive', 'up', 'medium', 'up', 'Nghiêng tăng, chờ xác nhận', 'Lực mua vừa phải', 'Xanh vừa'],
+  ['positive', 'flat', 'medium', 'wait', 'Chờ, để ý kháng cự', 'Mua bắt đầu bị cản', 'Xanh vừa'],
+  ['positive', 'down', 'medium', 'wait', 'Nghiêng yếu, chờ xác nhận', 'Người mua bắt đầu kẹt', 'Xanh vừa'],
+  ['negative', 'down', 'medium', 'down', 'Nghiêng giảm, chờ xác nhận', 'Lực bán vừa phải', 'Đỏ vừa'],
+  ['negative', 'flat', 'medium', 'wait', 'Chờ, để ý hỗ trợ', 'Bán bắt đầu bị cản', 'Đỏ vừa'],
+  ['negative', 'up', 'medium', 'wait', 'Nghiêng mạnh, chờ xác nhận', 'Người bán bắt đầu kẹt', 'Đỏ vừa'],
+  ['zero', 'up', 'medium', 'wait', 'Tăng nhẹ, chờ thêm', 'Phe mua nhỉnh hơn', 'Xanh + đỏ'],
+  ['zero', 'flat', 'medium', 'wait', 'Đứng ngoài', 'Cân bằng, chưa ai thắng', 'Không'],
+  ['zero', 'down', 'medium', 'wait', 'Giảm nhẹ, chờ thêm', 'Phe bán nhỉnh hơn', 'Xanh + đỏ'],
 ];
 
 export const SIGNAL_CASES: SignalCase[] = SIGNAL_ROWS.map(
   ([delta, price, volume, lean, verdict, detail, bubble], i) => ({
-    id: i + 1,
+    id: i < 18 ? i + 1 : i + 14,
     delta,
     price,
     volume,
@@ -82,6 +93,6 @@ export const BREAKOUT_CASES: Case[] = [
 ];
 
 export function findCase(delta: Delta, price: Price, volume: Volume): SignalCase {
-  // Đủ 3×3×2 tổ hợp (có test), nên luôn tìm thấy.
+  // Đủ 3×3×3 tổ hợp (có test), nên luôn tìm thấy.
   return SIGNAL_CASES.find((c) => c.delta === delta && c.price === price && c.volume === volume)!;
 }

@@ -15,6 +15,7 @@ const PRICES: Option<Price>[] = [
 ];
 const VOLUMES: Option<Volume>[] = [
   { value: 'strong', label: 'Mạnh' },
+  { value: 'medium', label: 'Trung bình' },
   { value: 'weak', label: 'Yếu' },
 ];
 
@@ -45,6 +46,10 @@ export function FindView() {
         Delta mạnh: từ 20% volume của nến.
         <br />
         Volume mạnh: từ 1,5 lần trung bình 20 nến.
+        <br />
+        Volume trung bình: từ 0,8 đến dưới 1,5 lần.
+        <br />
+        Volume yếu: dưới 0,8 lần.
         <br />
         Giá đi mạnh: thân nến từ 1,5 lần trung bình.
       </p>
