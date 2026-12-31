@@ -53,6 +53,22 @@ describe('lịch sử (SQL chạy trên PGlite)', () => {
   });
 });
 
+describe('ghi lệnh từ fill', () => {
+  const fill = { day: '2026-12-20', time: '21:05', asset: 'BTC', side: 'long', entry: 100, size: 1 };
+  it('gửi lại thì cập nhật, giữ phần đã bổ sung', async () => {
+    expect((await tool('save_trades', { trades: [fill] })).content[0].text).toContain('thiếu cắt lỗ, lý do');
+    await tool('save_trades', { trades: [{ ...fill, stop: 90, reason: 'hấp thụ' }] });
+    const out = await tool('save_trades', { trades: [{ ...fill, entry: 101, exit: 110, reason: '' }] });
+    expect(out.content[0].text).toContain('Cập nhật');
+    const saved = (await api()).body.trades.filter((t: { day: string }) => t.day === fill.day);
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ entry: 101, exit: 110, stop: 90, reason: 'hấp thụ' });
+  });
+  it('từ chối giờ sai', async () => {
+    expect((await tool('save_trades', { trades: [{ ...fill, time: '25:00' }] })).isError).toBe(true);
+  });
+});
+
 describe('lệnh', () => {
   it('tính R và cảnh báo cắt lỗ sai phía', () => {
     expect(rMultiple(trade)).toBe(2);

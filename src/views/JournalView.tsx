@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { Analysis, History, Lesson, LessonStatus, Trade } from '../../shared/schema';
 import { ASSETS } from '../analysis/assets';
 import { classify } from '../analysis/classify';
 import { newCode } from '../analysis/inbox';
-import { emptyHistory, fetchHistory, mergeTrades, pushTrade, rMultiple, setLessonStatus, type Trades } from '../analysis/journal';
-import { reviewPrompt } from '../analysis/prompt';
+import { emptyHistory, fetchHistory, mergeTrades, priceMove, pushTrade, rMultiple, setLessonStatus, type Trades } from '../analysis/journal';
+import { reviewPrompt, tradesPrompt } from '../analysis/prompt';
 import { formatPrice, today } from '../analysis/setup';
 import { CopyButton } from '../components/CopyButton';
 import { Segmented, type Option } from '../components/Segmented';
@@ -20,7 +20,12 @@ const PARTS: Option<Part>[] = [
 
 const daysAgo = (n: number) => today(new Date(Date.now() - n * 86_400_000));
 const formatR = (r: number) => `${r > 0 ? '+' : ''}${r.toFixed(2)}R`;
-const tone = (r: number | null) => (r === null || r === 0 ? 'wait' : r > 0 ? 'up' : 'down');
+const tone = (move: number | null) => (!move ? 'wait' : move > 0 ? 'up' : 'down');
+const outcome = (t: Trade) => {
+  const [move, r] = [priceMove(t), rMultiple(t)];
+  if (move === null) return 'Đang mở';
+  return r !== null ? formatR(r) : `${move > 0 ? '+' : ''}${formatPrice(move)} giá`;
+};
 
 function AnalysisEntry({ item }: { item: Analysis }) {
   const time = new Date(item.receivedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
@@ -89,9 +94,14 @@ export function JournalView() {
     [code, setHistory, setLessons, setTrades],
   );
 
+  const latest = useRef(trades);
+  latest.current = trades;
   useEffect(() => {
-    sync(trades);
-    // Chỉ chạy khi mở màn hình; các lần sửa sau tự gọi sync.
+    sync(latest.current);
+    // Quay lại từ app Claude thì tự lấy lệnh vừa được ghi.
+    const onShow = () => document.visibilityState === 'visible' && sync(latest.current);
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
   }, [sync]);
 
   const change = (next: Trades) => {
@@ -123,9 +133,10 @@ export function JournalView() {
       </section>
     );
 
-  const list = Object.values(trades).filter((t) => !t.deleted).sort((a, b) => b.day.localeCompare(a.day));
+  const list = Object.values(trades).filter((t) => !t.deleted).sort((a, b) => `${b.day} ${b.time ?? ''}`.localeCompare(`${a.day} ${a.time ?? ''}`));
   const days = [...new Set(history.analyses.map((a) => a.day))].sort().reverse();
   const inRange = list.filter((t) => t.day >= from && t.day <= to);
+  const moves = inRange.map(priceMove).filter((m): m is number => m !== null);
   const results = inRange.map(rMultiple).filter((r): r is number => r !== null);
   const total = results.reduce((sum, r) => sum + r, 0);
 
@@ -141,22 +152,23 @@ export function JournalView() {
 
       {part === 'trades' && (
         <>
-          <button type="button" class="btn primary" onClick={() => setEditing('new')}>+ Ghi lệnh</button>
+          <CopyButton primary label="Copy lời nhắc ghi lệnh" text={() => tradesPrompt(today())} />
+          <p class="sub">Dán vào Claude, đính kèm ảnh hoặc chữ của các fill. Quay lại đây là thấy lệnh.</p>
+          <button type="button" class="btn" onClick={() => setEditing('new')}>+ Nhập tay</button>
           <div class="list">
             {list.map((t) => {
-              const r = rMultiple(t);
               return (
-                <article key={t.id} class={`case ${tone(r)}`}>
+                <article key={t.id} class={`case ${tone(priceMove(t))}`}>
                   <div class="num">
-                    {t.day} · {ASSETS[t.asset].label}
+                    {t.day} {t.time} · {ASSETS[t.asset].label}
                     {t.caseId ? ` · Case ${t.caseId}` : ''}
                     {t.dirty ? ' · chưa gửi' : ''}
                   </div>
                   <div class="verdict">
-                    {t.side === 'long' ? 'Mua' : 'Bán'} {formatPrice(t.entry)} · {r === null ? 'Đang mở' : formatR(r)}
+                    {t.side === 'long' ? 'Mua' : 'Bán'} {formatPrice(t.entry)} · {outcome(t)}
                   </div>
                   <div class="why">
-                    Cắt lỗ {formatPrice(t.stop)}
+                    {t.stop === undefined ? 'Chưa có cắt lỗ (bấm Sửa để tính R)' : `Cắt lỗ ${formatPrice(t.stop)}`}
                     {t.exit !== undefined && ` · Thoát ${formatPrice(t.exit)}`}
                   </div>
                   {t.reason && <div class="why">{t.reason}</div>}
@@ -189,8 +201,8 @@ export function JournalView() {
             <input class="field" type="date" aria-label="Đến ngày" value={to} onInput={(e) => setTo(e.currentTarget.value)} />
           </div>
           <p class="why">
-            {inRange.length} lệnh, {results.length} đã đóng: {results.filter((r) => r > 0).length} lãi, {results.filter((r) => r < 0).length} lỗ, tổng{' '}
-            <b>{formatR(total)}</b> (chưa trừ phí).
+            {inRange.length} lệnh, {moves.length} đã đóng: {moves.filter((m) => m > 0).length} lãi, {moves.filter((m) => m < 0).length} lỗ. Tổng{' '}
+            <b>{formatR(total)}</b> trên {results.length} lệnh có cắt lỗ (chưa trừ phí).
           </p>
           <CopyButton primary label="Copy lời nhắc tổng kết" text={() => reviewPrompt(from, to)} />
           <p class="sub">Không tốn lượt TradingView. Dán vào Claude rồi quay lại bấm Đồng bộ.</p>

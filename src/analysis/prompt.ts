@@ -14,6 +14,21 @@ const COMMON = `Quy tắc:
 const lessonBlock = (lessons: string[]) =>
   lessons.length ? `\nBài học tôi đã rút ra (giả thuyết để để ý, không phải luật):\n${lessons.map((l) => `- ${l}`).join('\n')}\n` : '';
 
+export function tradesPrompt(today: string): string {
+  return `Ghi lệnh vào nhật ký. Tôi gửi kèm fill (ảnh hoặc chữ) ngay trong tin nhắn này. Hôm nay là ${today}.
+
+Bước 1: gộp các fill của cùng một vị thế thành một lệnh: giá vào/thoát trung bình theo khối lượng, cộng khối lượng và phí. Giờ đổi sang giờ Việt Nam, lấy giờ fill vào đầu tiên.
+Bước 2: gọi save_trades của connector Orderflow. KHÔNG gọi TradingView.
+
+Quy tắc:
+- Không tự đoán cắt lỗ, chốt lời, số case hay lý do: không thấy thì bỏ trống.
+- Nếu không rõ hướng, ngày giờ, giá vào hoặc múi giờ thì hỏi lại trước khi ghi.
+- Chỉ ghi được BTC, Vàng (GOLD), NASDAQ. Tài sản khác thì báo tôi.
+- Trả lời cực ngắn: đã ghi lệnh nào, còn thiếu gì. Tôi trả lời bổ sung thì gọi save_trades lại với cùng ngày giờ.
+
+Cắt lỗ / lý do (nếu muốn ghi): `;
+}
+
 export function reviewPrompt(from: string, to: string): string {
   return `Tổng kết giao dịch từ ${from} đến ${to}.
 

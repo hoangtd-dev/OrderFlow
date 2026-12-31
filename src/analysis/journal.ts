@@ -6,14 +6,21 @@ export type Trades = Record<string, LocalTrade>;
 
 export const emptyHistory: History = { analyses: [], trades: [], reviews: [], lessons: [] };
 
+/** Chênh giá theo hướng lệnh: dương là lãi. null nếu chưa thoát. */
+export function priceMove(t: Pick<Trade, 'side' | 'entry' | 'exit'>): number | null {
+  if (t.exit === undefined) return null;
+  return t.side === 'long' ? t.exit - t.entry : t.entry - t.exit;
+}
+
 /** Lãi/lỗ tính theo R (1R = khoảng cách từ giá vào đến cắt lỗ), chưa trừ phí. */
 export function rMultiple(t: Pick<Trade, 'side' | 'entry' | 'stop' | 'exit'>): number | null {
-  const risk = Math.abs(t.entry - t.stop);
-  if (t.exit === undefined || risk === 0) return null;
-  return ((t.side === 'long' ? t.exit - t.entry : t.entry - t.exit) / risk);
+  const move = priceMove(t);
+  if (move === null || t.stop === undefined || t.stop === t.entry) return null;
+  return move / Math.abs(t.entry - t.stop);
 }
 
 export function stopWarning(t: Pick<Trade, 'side' | 'entry' | 'stop'>): string | null {
+  if (t.stop === undefined) return null;
   const ok = t.side === 'long' ? t.stop < t.entry : t.stop > t.entry;
   return ok ? null : `Lệnh ${t.side === 'long' ? 'mua' : 'bán'} thì cắt lỗ phải ${t.side === 'long' ? 'dưới' : 'trên'} giá vào.`;
 }

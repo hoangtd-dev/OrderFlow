@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import { historyShape, readShape, reviewShape, setupShape, type InboxItem } from '../shared/schema.js';
+import { historyShape, readShape, reviewShape, setupShape, tradesShape, type InboxItem } from '../shared/schema.js';
 import { getDb } from './db.js';
 import { codeFrom, json } from './http.js';
 import { getStore } from './store.js';
@@ -47,6 +47,21 @@ export async function handleMcp(request: Request): Promise<Response> {
     async ({ from, to }) => {
       const db = await getDb();
       return db ? text(JSON.stringify(await db.history(code, from, to))) : NO_DB;
+    },
+  );
+  server.registerTool(
+    'save_trades',
+    { title: 'Ghi lệnh trade', description: 'Ghi các lệnh đã trade (gộp từ fill) vào nhật ký của app.', inputSchema: tradesShape },
+    async ({ trades }) => {
+      const db = await getDb();
+      if (!db) return NO_DB;
+      const lines = [];
+      for (const input of trades) {
+        const { trade, updated } = await db.importTrade(code, input);
+        const missing = [trade.stop === undefined && 'cắt lỗ', !trade.reason && 'lý do'].filter(Boolean);
+        lines.push(`${updated ? 'Cập nhật' : 'Mới'}: ${trade.day} ${trade.time} ${trade.asset} ${trade.side}${missing.length ? ` (thiếu ${missing.join(', ')})` : ''}`);
+      }
+      return text(`Đã ghi ${trades.length} lệnh.\n${lines.join('\n')}\nBáo lại người dùng thật ngắn, nêu phần còn thiếu.`);
     },
   );
   server.registerTool(

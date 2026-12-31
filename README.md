@@ -22,7 +22,7 @@ App tạo lời nhắc → bạn dán vào Claude → Claude gọi TradingView M
 5. Kiểm tra connector TradingView đang bật trong chat.
 
 ### Lịch sử (Neon Postgres)
-Vercel → Storage → Neon (gói Free), kết nối với dự án (cần biến `DATABASE_URL`), rồi redeploy. Bảng tự tạo ở lần dùng đầu. Sau đó tắt/bật lại connector trên claude.ai để thấy công cụ `get_history`, `save_review`.
+Vercel → Storage → Neon (gói Free), kết nối với dự án (cần biến `DATABASE_URL`), rồi redeploy. Bảng tự tạo ở lần dùng đầu. Sau đó tắt/bật lại connector trên claude.ai để thấy công cụ `get_history`, `save_trades`, `save_review`.
 
 - Redis: hộp thư chuyển kết quả từ Claude về app, mỗi tài sản một bản, giữ 7 ngày.
 - Neon: lịch sử phân tích, lệnh trade, tổng kết và bài học, không tự xoá.

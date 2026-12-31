@@ -67,9 +67,12 @@ export const tradeSchema = z.object({
   id: z.string().regex(/^[a-f0-9]{32}$/),
   day,
   asset,
+  /** Giờ VN của fill đầu tiên, HH:mm. */
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
   side: z.enum(['long', 'short']),
   entry: price,
-  stop: price,
+  // Fill thường không có cắt lỗ; thiếu thì không tính được R.
+  stop: price.optional(),
   target: price.optional(),
   exit: price.optional(),
   size: num.nonnegative().optional(),
@@ -78,6 +81,32 @@ export const tradeSchema = z.object({
   reason: short(300),
   note: short(300),
 });
+
+const fields = tradeSchema.shape;
+export const tradesShape = {
+  trades: z
+    .array(
+      z.object({
+        day: fields.day.describe('Ngày vào lệnh theo giờ VN'),
+        time: fields.time.unwrap().describe('Giờ VN của fill vào đầu tiên, HH:mm'),
+        asset: fields.asset,
+        side: fields.side,
+        entry: fields.entry.describe('Giá vào trung bình theo khối lượng'),
+        exit: fields.exit.describe('Giá thoát trung bình; bỏ trống nếu lệnh còn mở'),
+        stop: fields.stop.describe('Chỉ điền khi người dùng cung cấp, không tự đoán'),
+        target: fields.target,
+        size: fields.size,
+        fee: fields.fee.describe('Tổng phí'),
+        caseId: fields.caseId.describe('Chỉ điền khi người dùng nói'),
+        reason: fields.reason.optional().describe('Lý do, đúng ý người dùng nói'),
+        note: fields.note.optional(),
+      }),
+    )
+    .min(1)
+    .max(20),
+};
+const tradesSchema = z.object(tradesShape);
+export type ImportedTrade = z.infer<typeof tradesSchema>['trades'][number];
 
 export const historyShape = {
   from: day.describe('Ngày bắt đầu, YYYY-MM-DD'),

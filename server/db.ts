@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
-import type { History, InboxItem, Lesson, LessonStatus, Review, Trade } from '../shared/schema.js';
+import type { History, ImportedTrade, InboxItem, Lesson, LessonStatus, Review, Trade } from '../shared/schema.js';
 
 export type Query = (text: string, params?: unknown[]) => Promise<Record<string, any>[]>;
 
@@ -44,6 +45,17 @@ export function createDb(query: Query) {
          ON CONFLICT (code, id) DO UPDATE SET day = excluded.day, data = excluded.data`,
         [code, trade.id, trade.day, JSON.stringify(trade)],
       );
+    },
+    /** Ghi lệnh Claude đọc từ fill. Gửi lại cùng lệnh thì cập nhật, không tạo bản trùng. */
+    async importTrade(code: string, input: ImportedTrade): Promise<{ trade: Trade; updated: boolean }> {
+      // Không tính giá vào: thêm fill thì giá trung bình đổi nhưng vẫn là một lệnh.
+      const id = createHash('sha256').update(`${input.day}|${input.time}|${input.asset}|${input.side}`).digest('hex').slice(0, 32);
+      const [row] = await run('SELECT data FROM trades WHERE code = $1 AND id = $2', [code, id]);
+      // Ô Claude để trống không được xoá thứ người dùng đã bổ sung trên app.
+      const given = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined && v !== ''));
+      const trade = { reason: '', note: '', ...(row?.data as Trade | undefined), ...given, id } as Trade;
+      await this.saveTrade(code, trade);
+      return { trade, updated: !!row };
     },
     async removeTrade(code: string, id: string) {
       await run('DELETE FROM trades WHERE code = $1 AND id = $2', [code, id]);

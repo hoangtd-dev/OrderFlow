@@ -9,7 +9,7 @@ import { Segmented } from '../components/Segmented';
 
 const PRICES = [
   ['entry', 'Giá vào *'],
-  ['stop', 'Cắt lỗ *'],
+  ['stop', 'Cắt lỗ'],
   ['target', 'Chốt lời'],
   ['exit', 'Giá thoát'],
   ['size', 'Khối lượng'],
@@ -35,13 +35,13 @@ export function TradeForm({ trade, onSave, onCancel }: { trade?: Trade; onSave: 
   const caseId = Number(draft.caseId);
   const caseOk = !draft.caseId || (Number.isInteger(caseId) && caseId >= 1 && caseId <= 40);
   const warning = entry !== null && stop !== null ? stopWarning({ side, entry, stop }) : null;
-  const valid = entry !== null && stop !== null && caseOk && !!day;
+  const valid = entry !== null && caseOk && !!day;
 
   const save = () => {
     if (!valid) return;
     const optional = (text: string) => toPrice(text) ?? undefined;
     onSave({
-      id: trade?.id ?? newCode(), day, asset, side, entry, stop,
+      id: trade?.id ?? newCode(), time: trade?.time, day, asset, side, entry, stop: stop ?? undefined,
       target: optional(draft.target), exit: optional(draft.exit), size: optional(draft.size), fee: optional(draft.fee),
       caseId: draft.caseId ? caseId : undefined, reason: draft.reason.trim(), note: draft.note.trim(),
     });

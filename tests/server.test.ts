@@ -19,7 +19,7 @@ const setup = { asset: 'BTC', day: '2026-12-31', price: 95000, levels: [{ price:
 describe('API', () => {
   it('liệt kê công cụ', async () => {
     const tools = await rpc('tools/list', {});
-    expect(tools.body.result.tools.map((t: { name: string }) => t.name)).toEqual(['save_setup', 'save_read', 'get_history', 'save_review']);
+    expect(tools.body.result.tools.map((t: { name: string }) => t.name)).toEqual(['save_setup', 'save_read', 'get_history', 'save_trades', 'save_review']);
   });
   it('từ chối câu quá dài', async () => {
     const long = { ...setup, levels: [{ ...setup.levels[0], hold: 'x'.repeat(61) }] };
