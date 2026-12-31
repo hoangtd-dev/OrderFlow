@@ -148,4 +148,16 @@ h2 { font-size: 16px; margin: 24px 0 10px; }
 .candles tr.down b { color: var(--down); }
 .candles tr.wait b { color: var(--wait); }
 
+/* Nhật ký */
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 6px; }
+.btn:disabled { opacity: 0.45; }
+input[type='date'].field { -webkit-appearance: none; appearance: none; }
+.case .link { margin-right: 18px; }
+.lesson { margin-bottom: 8px; }
+.entry { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; font-size: 14px; }
+.entry summary { min-height: 28px; cursor: pointer; }
+.entry summary .num { float: right; }
+.entry ul { list-style-position: inside; font-size: 13px; margin-top: 8px; }
+.entry p { margin-top: 6px; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

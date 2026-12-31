@@ -14,7 +14,7 @@ function devApi(): Plugin {
     name: 'dev-api',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
-        const match = req.url?.match(/^\/api\/(mcp|inbox)\//);
+        const match = req.url?.match(/^\/api\/(mcp|inbox|history)\//);
         if (!match) return next();
         try {
           const mod = await server.ssrLoadModule(`/server/${match[1]}.ts`);
@@ -22,9 +22,9 @@ function devApi(): Plugin {
           const request = new Request(`http://localhost${req.url}`, {
             method,
             headers: req.headers as Record<string, string>,
-            body: method === 'POST' ? await readBody(req) : undefined,
+            body: method === 'GET' ? undefined : await readBody(req),
           });
-          const response: Response = await (match[1] === 'mcp' ? mod.handleMcp : mod.handleInbox)(request);
+          const response: Response = await (mod.handleMcp ?? mod.handleInbox ?? mod.handleHistory)(request);
           res.writeHead(response.status, Object.fromEntries(response.headers));
           res.end(await response.text());
         } catch (error) {

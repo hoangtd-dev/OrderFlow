@@ -21,6 +21,12 @@ App tạo lời nhắc → bạn dán vào Claude → Claude gọi TradingView M
 4. Trên claude.ai: Settings → Connectors → Add custom connector, địa chỉ `https://TEN-MIEN/api/mcp/MA`. `MA` là giá trị `orderflow:code` (bỏ dấu ngoặc kép) trong localStorage của app.
 5. Kiểm tra connector TradingView đang bật trong chat.
 
-Địa chỉ connector chứa mã bí mật của hộp thư, đừng chia sẻ. Kết quả giữ trên máy chủ 7 ngày.
+### Lịch sử (Neon Postgres)
+Vercel → Storage → Neon (gói Free), kết nối với dự án (cần biến `DATABASE_URL`), rồi redeploy. Bảng tự tạo ở lần dùng đầu. Sau đó tắt/bật lại connector trên claude.ai để thấy công cụ `get_history`, `save_review`.
+
+- Redis: hộp thư chuyển kết quả từ Claude về app, mỗi tài sản một bản, giữ 7 ngày.
+- Neon: lịch sử phân tích, lệnh trade, tổng kết và bài học, không tự xoá.
+
+Địa chỉ connector chứa mã bí mật, ai có nó đọc được cả lịch sử trade. Đừng chia sẻ.
 
 TradingView Essential: tài liệu MCP ghi 10 lượt/ngày. Script Pine trên biểu đồ không tốn lượt (script nằm trong `src/analysis/pine.ts`, cũng có trong lời nhắc đọc nến).

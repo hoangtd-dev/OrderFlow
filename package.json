@@ -12,11 +12,13 @@
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^6.0.2",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@neondatabase/serverless": "^1.2.2",
     "@upstash/redis": "^1.41.1",
     "preact": "^11.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@preact/preset-vite": "^2.10.6",
     "@types/node": "^20.19.43",
     "typescript": "^7.1.2",

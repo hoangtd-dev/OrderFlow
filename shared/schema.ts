@@ -59,3 +59,52 @@ export type ReadResult = z.infer<typeof readSchema>;
 export type InboxItem =
   | { kind: 'setup'; receivedAt: string; data: SetupResult }
   | { kind: 'read'; receivedAt: string; data: ReadResult };
+
+const num = z.number().finite();
+
+/** Lệnh do người dùng tự ghi trên app. */
+export const tradeSchema = z.object({
+  id: z.string().regex(/^[a-f0-9]{32}$/),
+  day,
+  asset,
+  side: z.enum(['long', 'short']),
+  entry: price,
+  stop: price,
+  target: price.optional(),
+  exit: price.optional(),
+  size: num.nonnegative().optional(),
+  fee: num.optional(),
+  caseId: z.number().int().min(1).max(40).optional(),
+  reason: short(300),
+  note: short(300),
+});
+
+export const historyShape = {
+  from: day.describe('Ngày bắt đầu, YYYY-MM-DD'),
+  to: day.describe('Ngày kết thúc, YYYY-MM-DD'),
+};
+
+export const reviewShape = {
+  from: day,
+  to: day,
+  summary: short(300).describe('Tóm tắt tuần, cực ngắn'),
+  lessons: z.array(short(160)).max(5).describe('Bài học rút ra, mỗi câu một ý, kiểm chứng được'),
+};
+
+const reviewSchema = z.object(reviewShape);
+
+export type Trade = z.infer<typeof tradeSchema>;
+export type Review = z.infer<typeof reviewSchema>;
+export type LessonStatus = 'proposed' | 'approved' | 'rejected';
+export interface Lesson {
+  id: number;
+  text: string;
+  status: LessonStatus;
+}
+export type Analysis = InboxItem & { day: string };
+export interface History {
+  analyses: Analysis[];
+  trades: Trade[];
+  reviews: { from: string; to: string; summary: string }[];
+  lessons: Lesson[];
+}

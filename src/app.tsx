@@ -4,6 +4,7 @@ import { AnalysisView } from './views/AnalysisView';
 import { AllView } from './views/AllView';
 import { ChecklistView } from './views/ChecklistView';
 import { FindView } from './views/FindView';
+import { JournalView } from './views/JournalView';
 
 export function App() {
   const [tab, setTab] = usePersisted<Tab>('tab', 'find');
@@ -24,6 +25,7 @@ export function App() {
         {tab === 'all' && <AllView />}
         {tab === 'check' && <ChecklistView />}
         {tab === 'analysis' && <AnalysisView />}
+        {tab === 'journal' && <JournalView />}
       </main>
       <TabBar value={tab} onChange={changeTab} />
     </>

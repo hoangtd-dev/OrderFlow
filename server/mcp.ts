@@ -1,11 +1,14 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import { readShape, setupShape, type InboxItem } from '../shared/schema.js';
+import { historyShape, readShape, reviewShape, setupShape, type InboxItem } from '../shared/schema.js';
+import { getDb } from './db.js';
 import { codeFrom, json } from './http.js';
 import { getStore } from './store.js';
 
 const MAX_BODY = 50_000;
-const DONE = { content: [{ type: 'text' as const, text: 'Đã gửi về app. Chỉ trả lời người dùng đúng một câu: "Đã gửi về app."' }] };
+const text = (value: string) => ({ content: [{ type: 'text' as const, text: value }] });
+const DONE = text('Đã gửi về app. Chỉ trả lời người dùng đúng một câu: "Đã gửi về app."');
+const NO_DB = { ...text('Máy chủ chưa cấu hình Neon (DATABASE_URL), chưa có lịch sử.'), isError: true };
 
 export async function handleMcp(request: Request): Promise<Response> {
   const code = codeFrom(request);
@@ -16,6 +19,13 @@ export async function handleMcp(request: Request): Promise<Response> {
 
   const save = async (item: InboxItem) => {
     await getStore().put(code, item);
+    // Lưu lịch sử là việc phụ: lỗi database không được làm mất kết quả đã gửi.
+    try {
+      await (await getDb())?.addAnalysis(code, item);
+    } catch (error) {
+      console.error(error);
+      return text('Đã gửi về app nhưng CHƯA lưu được vào lịch sử. Báo người dùng đúng câu này.');
+    }
     return DONE;
   };
 
@@ -29,6 +39,25 @@ export async function handleMcp(request: Request): Promise<Response> {
     'save_read',
     { title: 'Lưu kết quả đọc nến', description: 'Gửi nến 5p và nhận định tại một vùng giá về app Sổ tay orderflow.', inputSchema: readShape },
     (data) => save({ kind: 'read', receivedAt: new Date().toISOString(), data }),
+  );
+
+  server.registerTool(
+    'get_history',
+    { title: 'Đọc lịch sử', description: 'Đọc phân tích, lệnh trade và bài học đã lưu trong khoảng ngày.', inputSchema: historyShape },
+    async ({ from, to }) => {
+      const db = await getDb();
+      return db ? text(JSON.stringify(await db.history(code, from, to))) : NO_DB;
+    },
+  );
+  server.registerTool(
+    'save_review',
+    { title: 'Lưu tổng kết', description: 'Gửi tổng kết và bài học về app để người dùng duyệt.', inputSchema: reviewShape },
+    async (review) => {
+      const db = await getDb();
+      if (!db) return NO_DB;
+      await db.saveReview(code, review);
+      return DONE;
+    },
   );
 
   // Không giữ phiên: mỗi request một server và transport riêng (hợp với serverless).

@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 
-export type Tab = 'find' | 'all' | 'check' | 'analysis';
+export type Tab = 'find' | 'all' | 'check' | 'analysis' | 'journal';
 
 const TABS: { value: Tab; label: string; icon: ComponentChildren }[] = [
   {
@@ -36,6 +36,7 @@ const TABS: { value: Tab; label: string; icon: ComponentChildren }[] = [
     ),
   },
   { value: 'analysis', label: 'Phân tích', icon: <path d="M4 20V10m5.5 10V4m5.5 16v-7m5.5 7V8" /> },
+  { value: 'journal', label: 'Nhật ký', icon: <path d="M6 3.5h12v17H6zM9.5 8h5M9.5 12h5M9.5 16h3" /> },
 ];
 
 export function TabBar({ value, onChange }: { value: Tab; onChange: (tab: Tab) => void }) {

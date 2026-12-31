@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ASSET_IDS } from '../../shared/assets';
-import type { AssetId, InboxItem, ReadResult, SetupResult } from '../../shared/schema';
+import type { AssetId, InboxItem, Lesson, ReadResult, SetupResult } from '../../shared/schema';
 import { ASSETS } from '../analysis/assets';
 import { classify } from '../analysis/classify';
 import { fetchInbox, mergeInbox, newCode } from '../analysis/inbox';
@@ -32,6 +32,8 @@ export function AnalysisView() {
   const [code] = usePersisted<string>('code', newCode());
   const [usage, setUsage] = usePersisted('usage', { day: today(), count: 0 });
   const [status, setStatus] = useState('');
+  const [lessons] = usePersisted<Lesson[]>('lessons', []);
+  const approved = lessons.filter((l) => l.status === 'approved').map((l) => l.text);
 
   const day = today();
   const setup = setups[asset] ?? emptySetup(day);
@@ -92,7 +94,7 @@ export function AnalysisView() {
       <ZoneDetail
         zone={zone}
         price={price}
-        prompt={() => readPrompt(asset, day, row.price, zoneLabel(zone))}
+        prompt={() => readPrompt(asset, day, row.price, zoneLabel(zone), approved)}
         onCopy={countCall}
         onBack={() => history.back()}
       />
@@ -132,7 +134,7 @@ export function AnalysisView() {
               {warnings.map((w) => <li key={w}>{w}</li>)}
             </ul>
           )}
-          <CopyButton primary label="Copy lời nhắc setup" text={() => setupPrompt(asset, { ...setup, day })} onCopy={countCall} />
+          <CopyButton primary label="Copy lời nhắc setup" text={() => setupPrompt(asset, { ...setup, day }, approved)} onCopy={countCall} />
           <p class="sub">Dán vào một chat mới trên Claude, rồi quay lại tab Setup.</p>
         </>
       )}
