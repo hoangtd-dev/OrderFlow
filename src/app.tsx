@@ -1,7 +1,6 @@
 import { useState } from 'preact/hooks';
 import { TabBar, type Tab } from './components/TabBar';
 import { AnalysisView } from './views/AnalysisView';
-import { ChecklistView } from './views/ChecklistView';
 import { JournalView } from './views/JournalView';
 import { LookupView } from './views/LookupView';
 
@@ -26,7 +25,6 @@ export function App() {
         )}
         {tab === 'analysis' && <AnalysisView />}
         {tab === 'lookup' && <LookupView />}
-        {tab === 'check' && <ChecklistView />}
         {tab === 'journal' && <JournalView />}
       </main>
       <TabBar value={tab} onChange={changeTab} />

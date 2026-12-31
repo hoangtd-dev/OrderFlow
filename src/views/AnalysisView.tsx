@@ -9,6 +9,7 @@ import { countReads, type Usage } from '../analysis/usage';
 import { fetchInbox, mergeInbox, newCode } from '../analysis/inbox';
 import { readPrompt, setupPrompt } from '../analysis/prompt';
 import { edgeFor, levelsOf, mergeRows, nearestZone, toPrice, today, warningsOf, zonesOf, type Setups, type Zone } from '../analysis/setup';
+import { ChecklistView } from './ChecklistView';
 import { CopyButton } from '../components/CopyButton';
 import { useLivePrice } from '../hooks/useLivePrice';
 import { usePersisted } from '../hooks/usePersisted';
@@ -17,13 +18,14 @@ import type { Band } from './PriceChart';
 import { SetupOverview, zoneLabel, zoneTitle } from './SetupOverview';
 import { ZoneDetail } from './ZoneDetail';
 
-type Step = 'input' | 'table' | 'read';
+type Step = 'input' | 'table' | 'read' | 'check';
 
 const DAILY_CALLS = 10;
 const STEPS: { value: Step; label: string }[] = [
   { value: 'input', label: 'Nhập mức' },
   { value: 'table', label: 'Setup' },
   { value: 'read', label: 'Đọc nến' },
+  { value: 'check', label: 'Vào lệnh' },
 ];
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
@@ -207,6 +209,7 @@ export function AnalysisView() {
             </button>
           )}
           <button type="button" class="btn" onClick={() => setStep('input')}>+ Thêm mức</button>
+          <button type="button" class="btn" onClick={() => setStep('check')}>Checklist vào lệnh</button>
           {result && result.missing.length > 0 && (
             <details class="warn">
               <summary>{result.missing.length} điều cần bổ sung</summary>
@@ -217,6 +220,8 @@ export function AnalysisView() {
           )}
         </>
       )}
+
+      {step === 'check' && <ChecklistView key={asset} asset={asset} />}
 
       {step === 'read' && (
         <>
@@ -246,6 +251,7 @@ export function AnalysisView() {
                 </tbody>
               </table>
               <p class="sub">Delta ước tính từ nến 1 phút. Đây là nhận định, bạn tự quyết định.</p>
+              <button type="button" class="btn" onClick={() => { setStep('check'); scrollTo(0, 0); }}>Checklist vào lệnh</button>
             </>
           )}
         </>

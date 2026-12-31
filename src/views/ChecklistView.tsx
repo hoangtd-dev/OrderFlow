@@ -1,3 +1,4 @@
+import type { AssetId } from '../../shared/schema';
 import { usePersisted } from '../hooks/usePersisted';
 
 const CONDITIONS = [
@@ -9,9 +10,10 @@ const CONDITIONS = [
   'Lời ít nhất gấp 2 lần lỗ, sau phí',
 ];
 
-export function ChecklistView() {
+/** Mỗi tài sản một bộ dấu tick. Đặt key={asset} khi dùng để đổi tài sản thì nạp lại. */
+export function ChecklistView({ asset }: { asset: AssetId }) {
   // session: đóng app là xoá, tránh dùng nhầm dấu tick của lệnh trước.
-  const [done, setDone] = usePersisted<boolean[]>('checks', [], 'session');
+  const [done, setDone] = usePersisted<boolean[]>(`checks:${asset}`, [], 'session');
   const count = CONDITIONS.filter((_, i) => done[i]).length;
   const ok = count === CONDITIONS.length;
 

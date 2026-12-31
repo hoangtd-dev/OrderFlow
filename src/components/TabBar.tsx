@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 
-export type Tab = 'analysis' | 'lookup' | 'check' | 'journal';
+export type Tab = 'analysis' | 'lookup' | 'journal';
 
 const TABS: { value: Tab; label: string; icon: ComponentChildren }[] = [
   { value: 'analysis', label: 'Phân tích', icon: <path d="M4 20V10m5.5 10V4m5.5 16v-7m5.5 7V8" /> },
@@ -11,16 +11,6 @@ const TABS: { value: Tab; label: string; icon: ComponentChildren }[] = [
       <>
         <circle cx="11" cy="11" r="6.5" />
         <path d="m16 16 4.5 4.5" />
-      </>
-    ),
-  },
-  {
-    value: 'check',
-    label: 'Vào lệnh',
-    icon: (
-      <>
-        <circle cx="12" cy="12" r="8.5" />
-        <path d="m8.2 12.2 2.6 2.6 5-5.2" />
       </>
     ),
   },
