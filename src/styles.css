@@ -105,29 +105,33 @@ h2 { font-size: 16px; margin: 24px 0 10px; }
 .tile small { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: var(--mute); }
 .above { --side: var(--down); }
 .below { --side: var(--up); }
-.ladder { list-style: none; margin-top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-.ladder li + li { border-top: 1px solid var(--line); }
-.zone { --side: var(--wait); display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; text-align: left; background: none; border: 0; border-left: 4px solid transparent; padding: 8px 12px 8px 10px; }
-.zone.above { --side: var(--down); }
-.zone.below { --side: var(--up); }
-.zone.in-value { border-left-color: var(--accent); }
-.zone.near { background: color-mix(in srgb, var(--wait) 18%, transparent); }
-.zone.near .zone-gap { background: var(--wait); color: var(--card); font-weight: 700; border-radius: 99px; padding: 2px 9px; }
-.zone-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.zone-main b { font-size: 17px; color: var(--side); font-variant-numeric: tabular-nums; }
-
 .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
-.tag { --tag: var(--mute); font-size: 11px; font-weight: 600; color: var(--tag); background: color-mix(in srgb, var(--tag) 14%, transparent); border-radius: 6px; padding: 1px 7px; }
+.tag { --tag: var(--mute); font-size: 11px; font-weight: 600; white-space: nowrap; color: var(--tag); background: color-mix(in srgb, var(--tag) 14%, var(--card)); border-radius: 6px; padding: 1px 7px; }
 .tag.poc { background: var(--accent); color: var(--card); }
 .tag.value { --tag: var(--accent); }
 .tag.ob { --tag: var(--wait); }
 .tag.resistance { --tag: var(--down); }
 .tag.support { --tag: var(--up); }
-.zone-gap { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--mute); }
-.chevron { color: var(--mute); font-size: 20px; }
-.now span { background: var(--accent); color: var(--card); border-radius: 99px; padding: 3px 12px; font-size: 13px; }
-.now { display: flex; align-items: center; gap: 8px; padding: 6px 12px; color: var(--accent); font-size: 12px; font-weight: 700; }
-.now::before, .now::after { content: ''; flex: 1; border-top: 2px dashed currentColor; }
+
+.chart { position: relative; margin-top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.band { position: absolute; left: 0; right: 0; }
+.band.value { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.band.ob { background: color-mix(in srgb, var(--wait) 22%, transparent); }
+/* Vùng chạm cao 40px, đường mức nằm đúng giữa */
+.line { --side: var(--mute); position: absolute; left: 0; right: 0; height: 40px; transform: translateY(-50%); background: none; border: 0; }
+.line::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px solid var(--side); }
+.line.above { --side: var(--down); }
+.line.below { --side: var(--up); }
+.line.near::before { border-top-width: 6px; margin-top: -2px; border-color: var(--wait); }
+.line-label { position: absolute; inset: 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.line-label .tags { position: relative; flex-wrap: nowrap; min-width: 0; overflow: hidden; margin: 0; }
+.line-price { position: relative; display: flex; align-items: baseline; gap: 6px; background: var(--card); border: 1px solid var(--side); border-radius: 8px; padding: 1px 8px; white-space: nowrap; }
+.line-price b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.line-price small { font-size: 11px; color: var(--mute); }
+.line.near .line-price { border-color: var(--wait); border-width: 2px; }
+.price-line { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--accent); pointer-events: none; transition: top 0.4s; }
+.price-line span { position: absolute; left: 44%; transform: translate(-50%, -50%); background: var(--accent); color: var(--card); border-radius: 99px; padding: 2px 10px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chart .price-line { margin-top: -1px; }
 
 /* Trang chi tiết một vùng */
 .detail { padding-top: 4px; }
@@ -147,6 +151,10 @@ h2 { font-size: 16px; margin: 24px 0 10px; }
 .candles tr.up b { color: var(--up); }
 .candles tr.down b { color: var(--down); }
 .candles tr.wait b { color: var(--wait); }
+
+.feed { font-size: 12px; font-weight: 600; color: var(--wait); }
+.feed::before { content: '●'; margin-right: 6px; }
+.feed.live { color: var(--up); }
 
 /* Nhật ký */
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 6px; }

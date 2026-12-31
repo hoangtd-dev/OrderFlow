@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { ASSET_IDS } from '../../shared/assets';
 import type { AssetId, InboxItem, Lesson, ReadResult, SetupResult } from '../../shared/schema';
-import { ASSETS } from '../analysis/assets';
+import { ASSET_OPTIONS, ASSETS, VISIBLE_ASSETS } from '../analysis/assets';
 import { classify } from '../analysis/classify';
 import { fetchInbox, mergeInbox, newCode } from '../analysis/inbox';
 import { readPrompt, setupPrompt } from '../analysis/prompt';
 import { emptySetup, levelsOf, toPrice, today, warningsOf, zonesOf, type Setups, type Zone } from '../analysis/setup';
 import { CopyButton } from '../components/CopyButton';
 import { Segmented, type Option } from '../components/Segmented';
+import { useLivePrice } from '../hooks/useLivePrice';
 import { usePersisted } from '../hooks/usePersisted';
 import { LevelForm } from './LevelForm';
+import type { Band } from './PriceChart';
 import { SetupOverview, zoneLabel } from './SetupOverview';
 import { ZoneDetail } from './ZoneDetail';
 
@@ -21,11 +22,11 @@ const STEPS: Option<Step>[] = [
   { value: 'table', label: 'Setup' },
   { value: 'read', label: 'Đọc nến' },
 ];
-const ASSET_OPTIONS = ASSET_IDS.map((id) => ({ value: id, label: ASSETS[id].label }));
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
 export function AnalysisView() {
-  const [asset, setAsset] = usePersisted<AssetId>('asset', 'BTC');
+  const [savedAsset, setAsset] = usePersisted<AssetId>('asset', 'BTC');
+  const asset = VISIBLE_ASSETS.includes(savedAsset) ? savedAsset : 'BTC';
   const [step, setStep] = usePersisted<Step>('step', 'input');
   const [setups, setSetups] = usePersisted<Setups>('setups', {});
   const [results, setResults] = usePersisted<Record<string, InboxItem>>('results', {});
@@ -46,7 +47,6 @@ export function AnalysisView() {
   // Chỉ hiện kết quả của đúng ngày hôm nay, tránh đọc nhầm bảng cũ.
   const result = savedSetup?.data.day === day ? (savedSetup.data as SetupResult) : undefined;
   const read = savedRead?.data.day === day ? (savedRead.data as ReadResult) : undefined;
-  const price = read?.candles[read.candles.length - 1].close ?? result?.price;
 
   const refresh = useCallback(async () => {
     setStatus('Đang lấy kết quả...');
@@ -70,11 +70,19 @@ export function AnalysisView() {
   const zones = zonesOf(result ? result.levels : levelsOf(setup));
   const [vah, val] = [toPrice(setup.vah), toPrice(setup.val)];
   const valueArea = vah !== null && val !== null && setup.day === day ? { low: val, high: vah } : undefined;
-  const warnings = warningsOf(setup, price);
+
+  const bands: Band[] = valueArea ? [{ ...valueArea, kind: 'value' }] : [];
+  if (setup.day === day)
+    for (const b of setup.blocks) {
+      const [low, high] = [toPrice(b.low), toPrice(b.high)];
+      if (low !== null && high !== null && low < high) bands.push({ low, high, kind: 'ob' });
+    }
 
   // Trang chi tiết dùng history để nút Back của điện thoại quay lại đúng chỗ.
   const [opened, setOpened] = useState<number | null>(null);
   const scroll = useRef(0);
+  // Chỉ gọi API giá khi đang xem sơ đồ ở bước Setup.
+  const live = useLivePrice(asset, step === 'table' && opened === null);
   const openZone = (z: Zone) => {
     scroll.current = scrollY;
     history.pushState({ zone: z.high }, '');
@@ -86,6 +94,9 @@ export function AnalysisView() {
     return () => removeEventListener('popstate', onPop);
   }, []);
   useLayoutEffect(() => scrollTo(0, opened === null ? scroll.current : 0), [opened]);
+  // Ưu tiên giá trực tiếp; mất kết nối thì dùng giá gần nhất đã có.
+  const price = live.quote?.price ?? read?.candles[read.candles.length - 1].close ?? result?.price;
+  const warnings = warningsOf(setup, price);
   const zone = zones.find((z) => z.high === opened);
 
   if (zone) {
@@ -148,9 +159,18 @@ export function AnalysisView() {
 
       {step === 'table' && (
         <>
+          {price !== undefined && (
+            <p class={live.live ? 'feed live' : 'feed'}>
+              {live.live
+                ? `Giá trực tiếp · ${clock(live.quote!.at)}${asset === 'GOLD' ? ' · spot, có thể lệch OANDA' : ''}`
+                : live.quote
+                  ? `Giá cũ lúc ${clock(live.quote.at)}`
+                  : 'Chưa lấy được giá trực tiếp, đang dùng giá trong kết quả của Claude'}
+            </p>
+          )}
           {!result && <p class="sub">Chưa có bảng từ Claude, đang hiện các mức bạn nhập.</p>}
           {zones.length === 0 && <p class="why">Chưa có mức nào. Nhập ở bước "Nhập mức".</p>}
-          <SetupOverview zones={zones} price={price} valueArea={valueArea} onOpen={openZone} />
+          <SetupOverview zones={zones} price={price} valueArea={valueArea} bands={bands} onOpen={openZone} />
           {result && result.missing.length > 0 && (
             <details class="warn">
               <summary>{result.missing.length} điều cần bổ sung</summary>

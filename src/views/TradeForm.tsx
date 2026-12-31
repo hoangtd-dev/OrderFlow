@@ -1,7 +1,6 @@
 import { useState } from 'preact/hooks';
-import { ASSET_IDS } from '../../shared/assets';
 import type { AssetId, Trade } from '../../shared/schema';
-import { ASSETS } from '../analysis/assets';
+import { ASSET_OPTIONS } from '../analysis/assets';
 import { newCode } from '../analysis/inbox';
 import { stopWarning } from '../analysis/journal';
 import { today, toPrice } from '../analysis/setup';
@@ -49,7 +48,7 @@ export function TradeForm({ trade, onSave, onCancel }: { trade?: Trade; onSave: 
 
   return (
     <div class="group">
-      <Segmented label="Tài sản" options={ASSET_IDS.map((id) => ({ value: id, label: ASSETS[id].label }))} value={asset} onChange={setAsset} />
+      <Segmented label="Tài sản" options={ASSET_OPTIONS} value={asset} onChange={setAsset} />
       <div class="group">
         <Segmented label="Hướng" options={[{ value: 'long', label: 'Mua (Long)' }, { value: 'short', label: 'Bán (Short)' }]} value={side} onChange={setSide} />
       </div>
