@@ -202,7 +202,19 @@ const bucket = (x: number, edges: number[]) => edges.filter((e) => x >= e).lengt
 const bySession = <T,>(f: (l: Play[]) => T) => Object.fromEntries(NAMES.map(([s]) => [s, f(plays.filter((p) => p.row.session === s))])) as Record<Session, T>;
 const AT = ['ngoài mép gần', 'giữa mép gần và POC', 'đã qua POC'];
 const lastRows = (s: Session, pool: 'weekday' | 'weekend') => { const l = rows.filter((r) => r.session === s && r.pool === pool && r.valid); return median(l.slice(pool === 'weekday' ? -20 : -16).map((r) => r.range)); };
+// Cả ngày, biết lúc mở ngày: độ rộng 4 phiên hôm trước (độ rộng lúc mở phiên Á)
+const dayPlays = plays.filter((p) => p.row.session === 'asian').flatMap((p) => {
+  const list = rows.filter((r) => r.day === p.row.day && r.bars.length);
+  const { n, range } = days.get(p.row.day)!;
+  if (!n || range === null) return [];
+  const ret = Math.log(list[list.length - 1].close / list[0].open);
+  return [{ width: p.width, calm: Math.abs(ret) < 0.5 * n && range < 1.3 * n, range: range / n }];
+});
 const odds = {
+  day: [0, 1, 2, 3, 4].map((w) => {
+    const l = dayPlays.filter((d) => bucket(d.width, WIDTHS) === w);
+    return { n: l.length, calm: l.length ? Math.round((100 * l.filter((d) => d.calm).length) / l.length) : 0, range: l.length ? Number(median(l.map((d) => d.range)).toFixed(2)) : 0 };
+  }),
   until: plays[plays.length - 1].row.day,
   widthEdges: WIDTHS,
   prevEdges: PREVS,

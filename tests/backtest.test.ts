@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addTrials, score } from '../src/analysis/backtest';
+import { addTrials, evaluateDay, score } from '../src/analysis/backtest';
 import { prepareBacktest } from '../server/context';
 import type { Candle } from '../server/candles';
 import { getQuery } from '../server/db';
@@ -15,21 +15,30 @@ const bars: Candle[] = Array.from({ length: (100 * 86_400_000) / STEP }, (_, i) 
 const fetchPage = (source: Candle[]) => async (_: string, from: number, to: number) => source.filter((b) => b.time >= from && b.time < to).slice(0, 1000);
 
 describe('backtest theo ngày', () => {
-  it('dự đoán 4 phiên và chấm điểm, chạy lại không đếm trùng', async () => {
+  it('đi từng phiên của ngày kế, không lộ phiên chưa tới, không đếm trùng', async () => {
     const query = (await getQuery())!;
-    const result = (await prepareBacktest(query, '2026-06-10', { now: NOW, fetchPage: fetchPage(bars) })) as Backtest;
-    expect(result.sessions.map((s) => s.context.session)).toEqual(['asian', 'london', 'ln', 'newyork']);
-    // Số liệu lúc mở không được biết trước giá trong phiên.
-    for (const { context } of result.sessions) expect(context.asOf).toBeLessThanOrEqual(Date.parse('2026-06-10T21:00:00Z'));
+    const run = async (done: number) => (await prepareBacktest(query, '2026-06-09', done, { now: NOW, fetchPage: fetchPage(bars) })) as Backtest;
+    const first = await run(0);
+    expect(first.day).toBe('2026-06-10');
+    expect(first.sessions.map((s) => [s.context.session, s.actual])).toEqual([['asian', null]]);
 
-    const trials = addTrials(addTrials([], result), result);
+    const second = await run(1);
+    expect(second.sessions.map((s) => [s.context.session, s.actual === null])).toEqual([['asian', false], ['london', true]]);
+    expect(second.sessions[1].context.asOf).toBeLessThanOrEqual(Date.parse('2026-06-10T08:00:00Z'));
+
+    const all = await run(4);
+    expect(all.sessions.map((s) => s.actual === null)).toEqual([false, false, false, false]);
+    expect(evaluateDay(first)!.actual).toBeNull();
+    expect(evaluateDay(second)!.prediction).toEqual(evaluateDay(first)!.prediction);
+    expect(evaluateDay(all)!.actual).not.toBeNull();
+    const trials = addTrials(addTrials(addTrials([], first), second), all);
     expect(trials).toHaveLength(4);
     expect(score(trials).n).toBe(4);
-  }, 30_000);
+  }, 60_000);
 
   it('từ chối ngày chưa đóng và ngày quá cũ', async () => {
     const query = (await getQuery())!;
-    expect(await prepareBacktest(query, '2026-06-20', { now: NOW })).toContain('chưa đóng');
-    expect(await prepareBacktest(query, '2017-09-01', { now: NOW })).toContain('không hợp lệ');
+    expect(await prepareBacktest(query, '2026-06-20', 0, { now: NOW })).toContain('chưa tới');
+    expect(await prepareBacktest(query, '2017-09-01', 0, { now: NOW })).toContain('không hợp lệ');
   });
 });

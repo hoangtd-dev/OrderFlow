@@ -99,12 +99,21 @@ export interface Outcome {
 
 export interface Backtest {
   asset: 'BTC';
+  /** Ngày được đoán: ngày kế sau `from`. */
   day: string;
-  sessions: { context: Context; actual: Outcome }[];
+  /** Ngày người dùng chọn, dữ liệu coi như biết tới hết ngày này. */
+  from: string;
+  /** Số phiên của `day` đã qua. */
+  done: number;
+  /** Các phiên đã qua (có `actual`), và phiên kế đang đoán (`actual` là null). */
+  sessions: { context: Context; actual: Outcome | null }[];
 }
 
 /** Ngày cần backtest. */
-export const backtestShape = { date: day.describe('Ngày giao dịch cần phân tích, YYYY-MM-DD') };
+export const backtestShape = {
+  date: day.describe('Ngày đã biết dữ liệu; dự đoán cho ngày kế tiếp. YYYY-MM-DD'),
+  done: z.number().int().min(0).max(4).describe('Số phiên của ngày kế đã qua: 0 = chưa phiên nào, 1 = đã qua Á, 2 = qua London, 3 = qua LN, 4 = hết ngày'),
+};
 
 /** Hai loại có lưu vào lịch sử. */
 export type Saved =

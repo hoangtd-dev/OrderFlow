@@ -44,10 +44,10 @@ Nếu công cụ báo CHƯA XONG thì gọi lại cho đến khi xong. Không t�
 Gửi xong chỉ trả lời một câu: "Đã gửi về app."`;
 }
 
-export function backtestPrompt(date: string): string {
-  return `Backtest BTC ngày ${date}: gọi backtest_day (date "${date}") của connector Orderflow. KHÔNG gọi TradingView.
+export function backtestPrompt(date: string, done: number): string {
+  return `Backtest BTC: gọi backtest_day (date "${date}", done ${done}) của connector Orderflow. KHÔNG gọi TradingView.
 Nếu công cụ báo CHƯA XONG thì gọi lại cho đến khi xong.
-Sau đó phân tích cực ngắn, mỗi phiên một dòng: bối cảnh lúc mở và diễn biến thật. Chỉ dùng số công cụ trả về, không tự thêm số, không khuyên mua/bán.`;
+Sau đó phân tích cực ngắn: một dòng dự đoán cả ngày, rồi phiên đang đoán, dựa trên hôm trước và các phiên đã qua (done 4 thì tóm tắt cả ngày). Không tra giá hay tin của ngày này, không đoán diễn biến từ trí nhớ; chỉ dùng số công cụ trả về, không khuyên mua/bán.`;
 }
 
 export function setupPrompt(asset: AssetId, setup: Setup, price?: number, lessons: string[] = []): string {

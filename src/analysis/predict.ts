@@ -100,6 +100,13 @@ export function predict(choices: Choices, values: Values, context?: Pick<Context
   return { calm, previous, shape, inside, outside, leg, normPct: percent(norm), moveRatio: move };
 }
 
+/** Dự đoán cả ngày, từ độ rộng 4 phiên lúc mở ngày. */
+export function predictDay(width: number, dailyNorm: number) {
+  const w = bucket(width, ODDS.widthEdges);
+  const cell = ODDS.day[w];
+  return { ...cell, label: WIDTH_NAMES[w], margin: margin(cell.calm, cell.n), rangePct: (Math.exp(cell.range * dailyNorm) - 1) * 100 };
+}
+
 const LEVEL_TF = '1D';
 
 /**

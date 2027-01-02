@@ -118,26 +118,39 @@ export async function prepareContext(query: Query, { now = Date.now(), fetchPage
   return computeContext(bars, now) ?? NOT_ENOUGH;
 }
 
-/** Dự đoán lúc mở từng phiên của ngày `day` (chỉ dùng nến trước giờ mở), kèm kết quả thật. */
-export async function prepareBacktest(query: Query, day: string, { now = Date.now(), fetchPage = fetchBinance } = {}): Promise<Backtest | string> {
-  const noon = Date.parse(`${day}T12:00:00Z`);
-  if (Number.isNaN(noon) || noon < Date.parse('2017-11-01T00:00:00Z')) return 'Ngày không hợp lệ, dữ liệu dùng được từ 11/2017.';
-  const slots = new Map<string, Candle['time'][]>();
+/**
+ * Đi từng phiên qua ngày kế sau `from`: `done` phiên đầu đã qua, phiên tiếp theo chỉ có dự đoán.
+ * Không đọc nến nào từ sau lúc mở phiên đang đoán, nên kết quả chưa tới không thể lộ.
+ */
+export async function prepareBacktest(query: Query, from: string, done: number, { now = Date.now(), fetchPage = fetchBinance } = {}): Promise<Backtest | string> {
+  const base = Date.parse(`${from}T12:00:00Z`);
+  if (Number.isNaN(base) || base < Date.parse('2017-11-01T00:00:00Z')) return 'Ngày không hợp lệ, dữ liệu dùng được từ 11/2017.';
+  const noon = base + DAY_MS;
+  const day = new Date(noon).toISOString().slice(0, 10);
+  const slots = new Map<string, number[]>();
   for (let t = noon - 2 * DAY_MS; t < noon + 2 * DAY_MS; t += STEP)
     if (tradeDay(t) === day) (slots.get(sessionOf(t)) ?? slots.set(sessionOf(t), []).get(sessionOf(t))!).push(t);
-  const end = Math.max(...[...slots.values()].flat()) + STEP;
-  if (end > now) return 'Ngày này chưa đóng, chọn ngày trước đó.';
+  const wanted = [...slots.values()].slice(0, done + 1);
+  const next = done < wanted.length ? wanted[done] : undefined;
+  const end = next ? next[0] : wanted[wanted.length - 1][wanted[wanted.length - 1].length - 1] + STEP;
+  if (end > now) return 'Phiên này chưa tới, chọn ngày cũ hơn.';
   const bars = await barsBetween(query, noon - DAYS * DAY_MS, end, now, fetchPage);
   if (!bars) return 'CHƯA XONG: còn đang nạp nến, gọi backtest_day lại.';
 
   const sessions: Backtest['sessions'] = [];
-  for (const times of slots.values()) {
+  for (const [i, times] of wanted.entries()) {
     const start = times[0];
+    const context = computeContext(bars.filter((b) => b.time < start), start);
+    if (!context) continue;
+    if (i === done) {
+      sessions.push({ context, actual: null });
+      continue;
+    }
     const list = bars.filter((b) => b.time >= start && b.time <= times[times.length - 1]);
-    const context = list.length >= MIN_BARS * times.length ? computeContext(bars.filter((b) => b.time < start), start) : null;
-    if (context) sessions.push({ context: { ...context, open: list[0].open }, actual: outcome(list, context) });
+    if (list.length >= MIN_BARS * times.length)
+      sessions.push({ context: { ...context, open: list[0].open }, actual: outcome(list, context) });
   }
-  return sessions.length ? { asset: 'BTC', day, sessions } : NOT_ENOUGH;
+  return sessions.length ? { asset: 'BTC', day, from, done, sessions } : NOT_ENOUGH;
 }
 
 function outcome(list: Candle[], context: Context): Outcome {

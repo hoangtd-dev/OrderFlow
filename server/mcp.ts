@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { backtestShape, candlesShape, historyShape, sessionsShape, readShape, reviewShape, setupShape, tradesShape, type InboxItem } from '../shared/schema.js';
+import { evaluateDay } from '../src/analysis/backtest.js';
 import { prepareBacktest, prepareContext } from './context.js';
 import { candleStore, checkCandles, loadChunk, MAX_SESSION_DAYS, sessionSummary } from './candles.js';
 import { getDb, getQuery } from './db.js';
@@ -139,19 +140,24 @@ export async function handleMcp(request: Request): Promise<Response> {
     'backtest_day',
     {
       title: 'Backtest một ngày BTC',
-      description: 'Server tính dự đoán lúc mở từng phiên của một ngày đã qua (chỉ dùng nến trước đó) và kết quả thật, gửi về app.',
+      description: 'Backtest từng phiên cho ngày kế sau date: trả dự đoán phiên tiếp theo và kết quả các phiên đã qua, gửi về app.',
       inputSchema: backtestShape,
     },
-    async ({ date }) => {
+    async ({ date, done }) => {
       const query = await getQuery();
       if (!query) return NO_DB;
       try {
-        const data = await prepareBacktest(query, date);
+        const data = await prepareBacktest(query, date, done);
         if (typeof data === 'string') return text(data);
         await getStore().put(code, { kind: 'backtest', receivedAt: new Date().toISOString(), data });
         const lines = data.sessions.map(({ context: c, actual: a }) =>
           [c.session, `độ rộng ${c.width}`, `24h ${c.movePct}%`, c.crash ? 'sau cú sập' : '', `mở ${c.open}`, `VAH ${c.vah} POC ${c.poc} VAL ${c.val}`,
-            `thật: ${a.calm ? 'êm' : 'động'}, cao ${a.high} thấp ${a.low} đóng ${a.close}, ${a.balance}`].filter(Boolean).join('; '));
+            a ? `thật: ${a.calm ? 'êm' : 'động'}, cao ${a.high} thấp ${a.low} đóng ${a.close}, ${a.balance}` : 'CHƯA DIỄN RA (đang đoán)'].filter(Boolean).join('; '));
+        const whole = evaluateDay(data);
+        if (whole) {
+          const { prediction: d, actual: a } = whole;
+          lines.unshift(`CẢ NGÀY (đoán lúc mở): êm ${d.calm}% (${d.n} lần, ±${d.margin}), biên độ hay gặp ${d.rangePct.toFixed(1)}%${a ? `; thật: ${a.calm ? 'êm' : 'động'}` : ''}`);
+        }
         return text(`Đã gửi về app ngày ${data.day}.\n${lines.join('\n')}`);
       } catch (error) {
         console.error(error);
