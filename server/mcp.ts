@@ -1,7 +1,8 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import { historyShape, readShape, reviewShape, setupShape, tradesShape, type InboxItem } from '../shared/schema.js';
-import { getDb } from './db.js';
+import { candlesShape, historyShape, readShape, reviewShape, setupShape, tradesShape, type InboxItem } from '../shared/schema.js';
+import { candleStore, loadChunk } from './candles.js';
+import { getDb, getQuery } from './db.js';
 import { codeFrom, json } from './http.js';
 import { getStore } from './store.js';
 
@@ -62,6 +63,29 @@ export async function handleMcp(request: Request): Promise<Response> {
         lines.push(`${updated ? 'Cập nhật' : 'Mới'}: ${trade.day} ${trade.time} ${trade.asset} ${trade.side}${missing.length ? ` (thiếu ${missing.join(', ')})` : ''}`);
       }
       return text(`Đã ghi ${trades.length} lệnh.\n${lines.join('\n')}\nBáo lại người dùng thật ngắn, nêu phần còn thiếu.`);
+    },
+  );
+  server.registerTool(
+    'load_candles',
+    {
+      title: 'Nạp nến BTC',
+      description: 'Tải nến BTCUSDT 5p và 1D từ Binance vào database. Mỗi lần nạp một phần, gọi lại đến khi báo XONG.',
+      inputSchema: candlesShape,
+    },
+    async ({ from, to }) => {
+      const query = await getQuery();
+      if (!query) return NO_DB;
+      // Binance bắt đầu có BTCUSDT từ 08/2017.
+      const start = Math.max(Date.parse(`${from ?? '2020-01-01'}T00:00:00Z`), Date.parse('2017-08-17T00:00:00Z'));
+      const end = to ? Date.parse(`${to}T00:00:00Z`) : Date.now();
+      if (Number.isNaN(start) || Number.isNaN(end)) return { ...text('Ngày không hợp lệ.'), isError: true };
+      try {
+        return text(await loadChunk(candleStore(query), { from: start, to: end }));
+      } catch (error) {
+        console.error(error);
+        const reason = error instanceof Error ? error.message : 'không rõ';
+        return { ...text(`Lỗi khi nạp: ${reason}. Phần đã nạp vẫn được giữ.`), isError: true };
+      }
     },
   );
   server.registerTool(

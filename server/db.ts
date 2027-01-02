@@ -99,19 +99,25 @@ export function createDb(query: Query) {
 
 export type Db = ReturnType<typeof createDb>;
 
-let cached: Promise<Db | null> | undefined;
-/** null = chưa gắn Neon trên Vercel; app vẫn nhận kết quả qua Redis như cũ. */
-export function getDb(): Promise<Db | null> {
-  return (cached ??= (async () => {
+let cachedQuery: Promise<Query | null> | undefined;
+/** null = chưa gắn Neon trên Vercel. */
+export function getQuery(): Promise<Query | null> {
+  return (cachedQuery ??= (async () => {
     const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
     if (url) {
       const sql = neon(url);
-      return createDb((text, params) => sql.query(text, params));
+      return (text: string, params?: unknown[]) => sql.query(text, params);
     }
     if (process.env.VERCEL) return null;
     // Chạy trên máy: Postgres trong bộ nhớ, tắt là mất.
     const { PGlite } = await import('@electric-sql/pglite');
     const local = new PGlite();
-    return createDb(async (text, params) => (await local.query<Record<string, any>>(text, params)).rows);
+    return async (text: string, params?: unknown[]) => (await local.query<Record<string, any>>(text, params)).rows;
   })());
+}
+
+let cached: Promise<Db | null> | undefined;
+/** Không có Neon thì app vẫn nhận kết quả qua Redis như cũ. */
+export function getDb(): Promise<Db | null> {
+  return (cached ??= getQuery().then((query) => (query ? createDb(query) : null)));
 }

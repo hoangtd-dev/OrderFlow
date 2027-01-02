@@ -30,3 +30,15 @@ Vercel → Storage → Neon (gói Free), kết nối với dự án (cần biế
 Địa chỉ connector chứa mã bí mật, ai có nó đọc được cả lịch sử trade. Đừng chia sẻ.
 
 Chỉ "Đọc nến" gọi TradingView; lập setup thì không. TradingView Essential: tài liệu MCP ghi 10 lượt/ngày. Script Pine trên biểu đồ không tốn lượt (script nằm trong `src/analysis/pine.ts`, cũng có trong lời nhắc đọc nến).
+
+## Dữ liệu nến BTC (Binance → Neon)
+
+    npx vercel link && npx vercel env pull .env.local   # một lần, để có DATABASE_URL
+    npm run candles                                     # nạp từ 2020-01-01 đến hiện tại
+    npm run candles -- --status                         # xem đã nạp từ đâu đến đâu
+
+Chạy lại chỉ tải phần chưa có. Bảng `candles` (5m, 1d) có delta và session; `candle_coverage` ghi khoảng đã nạp.
+
+Hoặc nạp qua Claude (bật connector Orderflow), dán lời nhắc:
+
+> Nạp nến BTC: gọi load_candles của connector Orderflow (from "2020-01-01"). Kết quả báo CHƯA XONG thì gọi lại ngay, không hỏi tôi, đến khi báo XONG hoặc lỗi. Không gọi công cụ nào khác, không bình luận từng lần. Cuối cùng báo ngắn: đã nạp từ đâu đến đâu.

@@ -7,7 +7,8 @@
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "test": "vitest run"
+    "test": "vitest run",
+    "candles": "tsx scripts/load-candles.ts"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^6.0.2",
@@ -21,6 +22,7 @@
     "@electric-sql/pglite": "^0.6.4",
     "@preact/preset-vite": "^2.10.6",
     "@types/node": "^20.19.43",
+    "tsx": "^4.23.18",
     "typescript": "~5.9",
     "vite": "^8.4.6",
     "vite-plugin-pwa": "^2.0.0",

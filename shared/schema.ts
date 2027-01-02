@@ -109,6 +109,11 @@ export const tradesShape = {
 const tradesSchema = z.object(tradesShape);
 export type ImportedTrade = z.infer<typeof tradesSchema>['trades'][number];
 
+export const candlesShape = {
+  from: day.optional().describe('Ngày bắt đầu YYYY-MM-DD (UTC), mặc định 2020-01-01'),
+  to: day.optional().describe('Ngày kết thúc (không gồm), mặc định đến hiện tại'),
+};
+
 export const historyShape = {
   from: day.describe('Ngày bắt đầu, YYYY-MM-DD'),
   to: day.describe('Ngày kết thúc, YYYY-MM-DD'),
