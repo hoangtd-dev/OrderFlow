@@ -1,8 +1,8 @@
 /** Ghép số liệu (server tính hoặc bạn sửa) với bảng tần suất trong ODDS. Không đưa ra hướng mua/bán. */
 import type { Context } from '../../shared/schema';
-import { ODDS } from '../data/odds';
-import { setupFor } from './carry';
-import { emptySetup, newEntry, toPrice, today, type Entry, type Setup, type Setups } from './setup';
+import { ODDS } from '../data/odds.js';
+import { setupFor } from './carry.js';
+import { emptySetup, newEntry, toPrice, today, type Entry, type Setup, type Setups } from './setup.js';
 
 export type SessionId = Context['session'];
 export const SESSION_LABELS: Record<SessionId, string> = { asian: 'Á', london: 'London', ln: 'LN+NY', newyork: 'New York' };

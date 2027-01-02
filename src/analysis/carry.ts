@@ -1,4 +1,4 @@
-import { emptySetup, isHigherTf, newEntry, toPrice, type Entry, type OrderBlock, type Setup, type Tracking } from './setup';
+import { emptySetup, isHigherTf, newEntry, toPrice, type Entry, type OrderBlock, type Setup, type Tracking } from './setup.js';
 
 /** Bản cũ lưu hỗ trợ/kháng cự là chuỗi, chưa có khung. */
 const upgrade = (list: (Entry | string)[]): Entry[] => list.map((e) => (typeof e === 'string' ? { price: e, tf: '15m' } : e));

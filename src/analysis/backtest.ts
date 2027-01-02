@@ -1,6 +1,6 @@
 /** Backtest theo ngày (tính năng tạm). Xoá: file này, BacktestView.tsx, tests/backtest.test.ts, công cụ backtest_day và tab trong TabBar/App. */
 import type { Backtest } from '../../shared/schema';
-import { defaultChoices, defaultValues, predict, predictDay, type SessionId } from './predict';
+import { defaultChoices, defaultValues, predict, predictDay, type SessionId } from './predict.js';
 
 export interface Trial {
   id: string;
