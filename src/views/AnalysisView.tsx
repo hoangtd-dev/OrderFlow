@@ -3,6 +3,7 @@ import type { AssetId, InboxItem, Lesson, ReadResult, SetupResult } from '../../
 import { ASSET_OPTIONS, ASSETS, VISIBLE_ASSETS } from '../analysis/assets';
 import { markTouched, setupFor, type Range } from '../analysis/carry';
 import { classify } from '../analysis/classify';
+import { applyContext } from '../analysis/predict';
 import { fetchHistory } from '../analysis/journal';
 import { fetchRanges } from '../analysis/price';
 import { countReads, type Usage } from '../analysis/usage';
@@ -46,6 +47,12 @@ export function AnalysisView() {
   // Riêng mức khung 1h trở lên được mang sang cho tới khi giá chạm.
   const setup = setupFor(setups[asset], day);
   const used = usage.day === day ? (usage.reads?.length ?? 0) : 0;
+
+  // Số liệu Claude chuẩn bị ở tab Dự đoán cũng điền vào setup.
+  const prepared = results[`context:${asset}`];
+  useEffect(() => {
+    if (prepared?.kind === 'context') setSetups((all) => applyContext(all, prepared.data, prepared.receivedAt));
+  }, [prepared?.receivedAt, setSetups]);
 
   const savedSetup = results[`setup:${asset}`];
   const savedRead = results[`read:${asset}`];

@@ -57,9 +57,38 @@ const readSchema = z.object(readShape);
 export type AssetId = z.infer<typeof asset>;
 export type SetupResult = z.infer<typeof setupSchema>;
 export type ReadResult = z.infer<typeof readSchema>;
-export type InboxItem =
+/** Số liệu server tính sẵn cho trang Dự đoán. Biên độ là ln(cao/thấp). */
+export interface Context {
+  asset: 'BTC';
+  /** Ngày giao dịch (đổi lúc 17:00 New York). */
+  day: string;
+  asOf: number;
+  session: 'asian' | 'london' | 'ln' | 'newyork';
+  weekend: boolean;
+  price: number;
+  open: number;
+  norm: number;
+  dailyNorm: number;
+  /** Biên độ trung bình 4 phiên trước so với bình thường. */
+  width: number;
+  /** Giá đi trong 4 phiên trước, %. */
+  movePct: number;
+  prevHigh: number;
+  prevLow: number;
+  vah: number;
+  poc: number;
+  val: number;
+  leg: { up: boolean; vah: number; poc: number; val: number } | null;
+  crash: boolean;
+  trend1h: -1 | 0 | 1;
+  trend4h: -1 | 0 | 1;
+}
+
+/** Hai loại có lưu vào lịch sử. */
+export type Saved =
   | { kind: 'setup'; receivedAt: string; data: SetupResult }
   | { kind: 'read'; receivedAt: string; data: ReadResult };
+export type InboxItem = Saved | { kind: 'context'; receivedAt: string; data: Context };
 
 const num = z.number().finite();
 
@@ -141,7 +170,7 @@ export interface Lesson {
   text: string;
   status: LessonStatus;
 }
-export type Analysis = InboxItem & { day: string };
+export type Analysis = Saved & { day: string };
 export interface History {
   analyses: Analysis[];
   trades: Trade[];

@@ -183,3 +183,11 @@ input[type='date'].field { -webkit-appearance: none; appearance: none; }
 .entry p { margin-top: 6px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Trang Dự đoán */
+.rates { list-style: none; display: grid; gap: 8px; margin: 8px 0; }
+.rates li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 14px; }
+.rates b { font-variant-numeric: tabular-nums; }
+.rates i { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: var(--accent); }
+.input { display: block; margin-top: 8px; min-width: 0; }
+.input span { display: block; font-size: 12px; color: var(--mute); margin-bottom: 2px; }

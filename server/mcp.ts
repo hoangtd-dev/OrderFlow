@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { candlesShape, historyShape, sessionsShape, readShape, reviewShape, setupShape, tradesShape, type InboxItem } from '../shared/schema.js';
+import { prepareContext } from './context.js';
 import { candleStore, checkCandles, loadChunk, MAX_SESSION_DAYS, sessionSummary } from './candles.js';
 import { getDb, getQuery } from './db.js';
 import { codeFrom, json } from './http.js';
@@ -110,6 +111,28 @@ export async function handleMcp(request: Request): Promise<Response> {
     async () => {
       const query = await getQuery();
       return query ? text(await checkCandles(query)) : NO_DB;
+    },
+  );
+  server.registerTool(
+    'prepare_setup',
+    {
+      title: 'Chuẩn bị setup BTC',
+      description: 'Server tự nạp nến BTC mới, tính số liệu cho phiên hiện tại và gửi về app. Không cần tham số. Báo CHƯA XONG thì gọi lại.',
+      inputSchema: {},
+    },
+    async () => {
+      const query = await getQuery();
+      if (!query) return NO_DB;
+      try {
+        const data = await prepareContext(query);
+        if (typeof data === 'string') return text(data);
+        // Chỉ giữ trong hộp thư: tính lại được bất cứ lúc nào nên không cần vào lịch sử.
+        await getStore().put(code, { kind: 'context', receivedAt: new Date().toISOString(), data });
+        return DONE;
+      } catch (error) {
+        console.error(error);
+        return { ...text(`Lỗi khi chuẩn bị: ${error instanceof Error ? error.message : 'không rõ'}.`), isError: true };
+      }
     },
   );
   server.registerTool(

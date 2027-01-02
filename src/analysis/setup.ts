@@ -36,6 +36,8 @@ export interface Setup {
   resistances: Entry[];
   blocks: OrderBlock[];
   notes: string;
+  /** receivedAt của lần Claude chuẩn bị đã đưa vào setup này. */
+  prepared?: string;
 }
 
 export interface Level {

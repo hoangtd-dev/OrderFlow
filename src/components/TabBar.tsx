@@ -1,9 +1,11 @@
 import type { ComponentChildren } from 'preact';
 
-export type Tab = 'analysis' | 'lookup' | 'journal';
+export type Tab = 'analysis' | 'predict' | 'backtest' | 'lookup' | 'journal';
 
 const TABS: { value: Tab; label: string; icon: ComponentChildren }[] = [
   { value: 'analysis', label: 'Phân tích', icon: <path d="M4 20V10m5.5 10V4m5.5 16v-7m5.5 7V8" /> },
+  { value: 'predict', label: 'Dự đoán', icon: <path d="M4 17 10 11l3.5 3.5L20 8m-5 0h5v5" /> },
+  { value: 'backtest', label: 'Backtest', icon: <path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4M12 8v4l3 2" /> },
   {
     value: 'lookup',
     label: 'Tra cứu',

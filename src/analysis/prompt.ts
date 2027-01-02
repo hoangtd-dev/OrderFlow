@@ -38,6 +38,12 @@ Bước 3: gọi save_review (from "${from}", to "${to}"), tối đa 5 bài họ
 Quy tắc: viết cực ngắn, không khuyên mua/bán. Gửi xong chỉ trả lời một câu: "Đã gửi về app."`;
 }
 
+export function preparePrompt(): string {
+  return `Chuẩn bị dữ liệu dự đoán BTC cho tôi: gọi prepare_setup của connector Orderflow. KHÔNG gọi TradingView.
+Nếu công cụ báo CHƯA XONG thì gọi lại cho đến khi xong. Không tự tính hay thêm số nào.
+Gửi xong chỉ trả lời một câu: "Đã gửi về app."`;
+}
+
 export function setupPrompt(asset: AssetId, setup: Setup, price?: number, lessons: string[] = []): string {
   const levels = levelsOf(setup).map((l) => `- ${l.label}: ${l.price}`).join('\n');
   return `Lập bảng setup ngày ${setup.day} cho ${asset} (${ASSETS[asset].symbol}).
