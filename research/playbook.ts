@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Candle, Session } from '../server/candles.js';
 import { loadBars } from './data.js';
 import { flowAt, indexer } from './flow.js';
-import { volumeProfile, type Profile } from './profile.js';
+import { balanceOutcome as inBalance, volumeProfile, type Profile } from './profile.js';
 import { buildSessions, median, MIN_BARS, type SessionRow } from './sessions.js';
 
 const NAMES: [Session, string][] = [['asian', 'Á'], ['london', 'London'], ['ln', 'London+NY'], ['newyork', 'New York']];
@@ -42,37 +42,11 @@ interface Play {
   /** Độ rộng 4 phiên trước, và biên độ ngày hôm trước, đều chia cho mức bình thường. */
   width: number;
   prev: number | null;
-  balance: { where: string; kind: string; edge: 1 | -1 | 0; poc: boolean } | null;
+  balance: ReturnType<typeof inBalance> | null;
   leg: { at: string; result: string; extreme: boolean; near: boolean; poc: boolean; origin: boolean } | null;
 }
 
 const kindOf = (r: SessionRow, dir: number) => (Math.abs(r.ret) < 0.5 * r.n! ? (r.range >= 1.3 * r.n! ? 'giằng co' : 'êm') : r.ret * dir > 0 ? 'mạnh cùng chiều' : 'mạnh ngược chiều');
-
-/** Phản ứng trong phiên với vùng giá trị hôm trước. */
-function inBalance(list: Candle[], p: Profile, n: number): Play['balance'] {
-  const tol = Math.exp(0.05 * n);
-  const open = list[0].open;
-  const close = list[list.length - 1].close;
-  const where = open > p.vah ? 'trên VAH' : open < p.val ? 'dưới VAL' : 'trong';
-  const poc = list.some((b) => b.low <= p.poc && b.high >= p.poc);
-  if (where !== 'trong') {
-    const back = where === 'trên VAH' ? p.vah : p.val;
-    const side = where === 'trên VAH' ? 1 : -1;
-    const touched = list.some((b) => (side > 0 ? b.low <= back : b.high >= back));
-    const inside = (close - back) * side < 0;
-    return { where, kind: !touched ? 'ở ngoài, không về mép' : inside ? 'quay vào vùng' : 'về mép rồi bật ra', edge: side, poc };
-  }
-  const first = list.find((b) => b.high > p.vah * tol || b.low < p.val / tol);
-  if (!first) return { where, kind: 'trong range', edge: 0, poc };
-  let up = 0, down = 0, held = false;
-  for (const b of list) {
-    up = b.close > p.vah ? up + 1 : 0;
-    down = b.close < p.val ? down + 1 : 0;
-    held ||= up >= HOUR || down >= HOUR;
-  }
-  const outside = close > p.vah ? 1 : close < p.val ? -1 : 0;
-  return { where, kind: !held ? 'quét giả' : outside ? 'phá thật' : 'phá rồi quay lại', edge: outside || (first.high > p.vah * tol ? 1 : -1), poc };
-}
 
 interface Leg { p: Profile; top: number; origin: number; near: number; far: number }
 function legBefore(from: number, dir: 1 | -1): Leg | null {

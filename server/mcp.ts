@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import { candlesShape, historyShape, sessionsShape, readShape, reviewShape, setupShape, tradesShape, type InboxItem } from '../shared/schema.js';
-import { prepareContext } from './context.js';
+import { backtestShape, candlesShape, historyShape, sessionsShape, readShape, reviewShape, setupShape, tradesShape, type InboxItem } from '../shared/schema.js';
+import { prepareBacktest, prepareContext } from './context.js';
 import { candleStore, checkCandles, loadChunk, MAX_SESSION_DAYS, sessionSummary } from './candles.js';
 import { getDb, getQuery } from './db.js';
 import { codeFrom, json } from './http.js';
@@ -132,6 +132,30 @@ export async function handleMcp(request: Request): Promise<Response> {
       } catch (error) {
         console.error(error);
         return { ...text(`Lỗi khi chuẩn bị: ${error instanceof Error ? error.message : 'không rõ'}.`), isError: true };
+      }
+    },
+  );
+  server.registerTool(
+    'backtest_day',
+    {
+      title: 'Backtest một ngày BTC',
+      description: 'Server tính dự đoán lúc mở từng phiên của một ngày đã qua (chỉ dùng nến trước đó) và kết quả thật, gửi về app.',
+      inputSchema: backtestShape,
+    },
+    async ({ date }) => {
+      const query = await getQuery();
+      if (!query) return NO_DB;
+      try {
+        const data = await prepareBacktest(query, date);
+        if (typeof data === 'string') return text(data);
+        await getStore().put(code, { kind: 'backtest', receivedAt: new Date().toISOString(), data });
+        const lines = data.sessions.map(({ context: c, actual: a }) =>
+          [c.session, `độ rộng ${c.width}`, `24h ${c.movePct}%`, c.crash ? 'sau cú sập' : '', `mở ${c.open}`, `VAH ${c.vah} POC ${c.poc} VAL ${c.val}`,
+            `thật: ${a.calm ? 'êm' : 'động'}, cao ${a.high} thấp ${a.low} đóng ${a.close}, ${a.balance}`].filter(Boolean).join('; '));
+        return text(`Đã gửi về app ngày ${data.day}.\n${lines.join('\n')}`);
+      } catch (error) {
+        console.error(error);
+        return { ...text(`Lỗi khi backtest: ${error instanceof Error ? error.message : 'không rõ'}.`), isError: true };
       }
     },
   );

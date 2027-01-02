@@ -91,3 +91,34 @@ export function vpLabel(bars: Candle[], profile: Profile, tol: number): VpLabel 
   const poc: PocReaction = firstTouch(bars, profile.poc, tol) < 0 ? 'none' : sideOf(close, profile.poc) === sideOf(open, profile.poc) ? 'held' : 'crossed';
   return { open: at, reaction, both: touches.length === 2, poc };
 }
+
+const HOUR = 12; // số nến 5p trong 1 giờ
+
+/** Phản ứng trong phiên với vùng giá trị hôm trước. `n` là biên độ ngày bình thường. */
+export function balanceOutcome(list: Candle[], p: Profile, n: number) {
+  const tol = Math.exp(0.05 * n);
+  const open = list[0].open;
+  const close = list[list.length - 1].close;
+  const where = open > p.vah ? 'trên VAH' : open < p.val ? 'dưới VAL' : 'trong';
+  const poc = list.some((b) => b.low <= p.poc && b.high >= p.poc);
+  const result = (kind: string, edge: 1 | -1 | 0) => ({ where, kind, edge, poc });
+  if (where !== 'trong') {
+    const back = where === 'trên VAH' ? p.vah : p.val;
+    const side = where === 'trên VAH' ? 1 : -1;
+    const touched = list.some((b) => (side > 0 ? b.low <= back : b.high >= back));
+    const inside = (close - back) * side < 0;
+    return result(!touched ? 'ở ngoài, không về mép' : inside ? 'quay vào vùng' : 'về mép rồi bật ra', side);
+  }
+  const first = list.find((b) => b.high > p.vah * tol || b.low < p.val / tol);
+  if (!first) return result('trong range', 0);
+  let up = 0;
+  let down = 0;
+  let held = false;
+  for (const b of list) {
+    up = b.close > p.vah ? up + 1 : 0;
+    down = b.close < p.val ? down + 1 : 0;
+    held ||= up >= HOUR || down >= HOUR;
+  }
+  const outside = close > p.vah ? 1 : close < p.val ? -1 : 0;
+  return result(!held ? 'quét giả' : outside ? 'phá thật' : 'phá rồi quay lại', outside || (first.high > p.vah * tol ? 1 : -1));
+}

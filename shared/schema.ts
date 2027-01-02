@@ -78,17 +78,42 @@ export interface Context {
   vah: number;
   poc: number;
   val: number;
-  leg: { up: boolean; vah: number; poc: number; val: number } | null;
+  /** `top` là cực trị của nhịp (đỉnh nếu tăng, đáy nếu giảm). */
+  leg: { up: boolean; top: number; vah: number; poc: number; val: number } | null;
   crash: boolean;
   trend1h: -1 | 0 | 1;
   trend4h: -1 | 0 | 1;
 }
 
+/** Diễn biến thật của một phiên đã đóng. */
+export interface Outcome {
+  high: number;
+  low: number;
+  close: number;
+  calm: boolean;
+  /** Phản ứng với vùng giá trị hôm trước (dùng khi balance). */
+  balance: string;
+  /** Có tạo đỉnh/đáy mới của nhịp, có về POC của nhịp không (dùng khi imbalance). */
+  leg: { extreme: boolean; poc: boolean } | null;
+}
+
+export interface Backtest {
+  asset: 'BTC';
+  day: string;
+  sessions: { context: Context; actual: Outcome }[];
+}
+
+/** Ngày cần backtest. */
+export const backtestShape = { date: day.describe('Ngày giao dịch cần phân tích, YYYY-MM-DD') };
+
 /** Hai loại có lưu vào lịch sử. */
 export type Saved =
   | { kind: 'setup'; receivedAt: string; data: SetupResult }
   | { kind: 'read'; receivedAt: string; data: ReadResult };
-export type InboxItem = Saved | { kind: 'context'; receivedAt: string; data: Context };
+export type InboxItem =
+  | Saved
+  | { kind: 'context'; receivedAt: string; data: Context }
+  | { kind: 'backtest'; receivedAt: string; data: Backtest };
 
 const num = z.number().finite();
 
