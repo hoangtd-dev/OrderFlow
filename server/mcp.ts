@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import { candlesShape, historyShape, readShape, reviewShape, setupShape, tradesShape, type InboxItem } from '../shared/schema.js';
-import { candleStore, loadChunk } from './candles.js';
+import { candlesShape, historyShape, sessionsShape, readShape, reviewShape, setupShape, tradesShape, type InboxItem } from '../shared/schema.js';
+import { candleStore, checkCandles, loadChunk, MAX_SESSION_DAYS, sessionSummary } from './candles.js';
 import { getDb, getQuery } from './db.js';
 import { codeFrom, json } from './http.js';
 import { getStore } from './store.js';
@@ -86,6 +86,30 @@ export async function handleMcp(request: Request): Promise<Response> {
         const reason = error instanceof Error ? error.message : 'không rõ';
         return { ...text(`Lỗi khi nạp: ${reason}. Phần đã nạp vẫn được giữ.`), isError: true };
       }
+    },
+  );
+  server.registerTool(
+    'get_sessions',
+    {
+      title: 'Đọc nến BTC theo phiên',
+      description:
+        'OHLC, volume, delta của BTCUSDT theo từng ngày và phiên (asian, london, ln = London + New York, newyork). Ngày giao dịch đổi lúc 17:00 New York.',
+      inputSchema: sessionsShape,
+    },
+    async ({ from, to }) => {
+      const query = await getQuery();
+      if (!query) return NO_DB;
+      const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
+      if (!(days >= 0 && days <= MAX_SESSION_DAYS)) return { ...text(`Khoảng ngày không hợp lệ, tối đa ${MAX_SESSION_DAYS} ngày.`), isError: true };
+      return text(await sessionSummary(query, from, to));
+    },
+  );
+  server.registerTool(
+    'check_candles',
+    { title: 'Soát dữ liệu nến', description: 'Đếm nến đã nạp, tìm chỗ thiếu và nến chưa có session.', inputSchema: {} },
+    async () => {
+      const query = await getQuery();
+      return query ? text(await checkCandles(query)) : NO_DB;
     },
   );
   server.registerTool(

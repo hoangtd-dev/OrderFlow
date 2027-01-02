@@ -1,6 +1,6 @@
 import { PGlite } from '@electric-sql/pglite';
 import { describe, expect, it } from 'vitest';
-import { candleStore, loadCandles, loadChunk, missingSpans, sessionOf, type FetchPage } from '../server/candles';
+import { candleStore, checkCandles, sessionSummary, loadCandles, loadChunk, missingSpans, sessionOf, type FetchPage } from '../server/candles';
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -65,5 +65,29 @@ describe('nạp từng phần qua MCP', () => {
     const done = await loadChunk(store, wanted, { fetchPage: fake, now });
     expect(done).toContain('5m: thêm 1152 nến');
     expect(done).toContain('XONG: đã nạp đủ');
+  }, 30_000);
+});
+
+describe('đọc theo phiên', () => {
+  it('gom bốn phiên vào một ngày giao dịch, tìm được chỗ thiếu', async () => {
+    const pg = new PGlite();
+    const query = async (text: string, params?: unknown[]) => (await pg.query<Record<string, any>>(text, params)).rows;
+    const store = candleStore(query);
+    await store.setup();
+    // Hai ngày liền, bỏ một giờ để tạo chỗ hở. Mùa đông: ngày giao dịch bắt đầu 22:00 UTC hôm trước.
+    const from = at('2026-01-13T22:00Z');
+    const candles = Array.from({ length: 576 }, (_, i) => ({
+      time: from + i * 300_000, open: i, high: i + 2, low: i - 1, close: i + 1, volume: 2, takerBuy: 1.5, trades: 1,
+    })).filter((_, i) => i < 100 || i >= 112);
+    await store.save('5m', candles, { from, to: from + 576 * 300_000 });
+
+    const rows = (await sessionSummary(query, '2026-01-14', '2026-01-14')).split('\n').slice(2).map((l) => l.split(','));
+    expect(rows.map((r) => r[1])).toEqual(['asian', 'london', 'ln', 'newyork']);
+    expect(rows[0].slice(2, 6)).toEqual(['0', '121', '-1', '120']); // 22:00–08:00 UTC
+    expect(rows.reduce((n, r) => n + Number(r[8]), 0)).toBe(288 - 12);
+
+    const report = await checkCandles(query);
+    expect(report).toContain('Thiếu 12 nến ở 1 chỗ');
+    expect(report).toContain('5m chưa có session: 0');
   }, 30_000);
 });

@@ -114,6 +114,11 @@ export const candlesShape = {
   to: day.optional().describe('Ngày kết thúc (không gồm), mặc định đến hiện tại'),
 };
 
+export const sessionsShape = {
+  from: day.describe('Ngày giao dịch bắt đầu, YYYY-MM-DD'),
+  to: day.describe('Ngày giao dịch kết thúc (gồm cả ngày này), tối đa 62 ngày sau from'),
+};
+
 export const historyShape = {
   from: day.describe('Ngày bắt đầu, YYYY-MM-DD'),
   to: day.describe('Ngày kết thúc, YYYY-MM-DD'),

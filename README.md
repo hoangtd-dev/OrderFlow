@@ -39,6 +39,8 @@ Chỉ "Đọc nến" gọi TradingView; lập setup thì không. TradingView Ess
 
 Chạy lại chỉ tải phần chưa có. Bảng `candles` (5m, 1d) có delta và session; `candle_coverage` ghi khoảng đã nạp.
 
+Công cụ cho Claude: `get_sessions` (tóm tắt theo phiên, tối đa 62 ngày), `check_candles` (soát chỗ thiếu).
+
 Hoặc nạp qua Claude (bật connector Orderflow), dán lời nhắc:
 
 > Nạp nến BTC: gọi load_candles của connector Orderflow (from "2020-01-01"). Kết quả báo CHƯA XONG thì gọi lại ngay, không hỏi tôi, đến khi báo XONG hoặc lỗi. Không gọi công cụ nào khác, không bình luận từng lần. Cuối cùng báo ngắn: đã nạp từ đâu đến đâu.

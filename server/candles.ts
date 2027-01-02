@@ -185,3 +185,64 @@ export async function loadChunk(store: CandleStore, wanted: Span, { fetchPage = 
   lines.push(remaining > 0 ? 'CHƯA XONG: gọi load_candles lại với đúng tham số cũ.' : 'XONG: đã nạp đủ.');
   return lines.join('\n');
 }
+
+/**
+ * Ngày giao dịch đổi lúc 17:00 New York (đầu phiên Á), nên bốn phiên Asian → London → L+N → New York
+ * của cùng một vòng nằm chung một ngày.
+ */
+const TRADE_DAY = `((open_time AT TIME ZONE 'America/New_York') + interval '7 hours')::date`;
+
+export const MAX_SESSION_DAYS = 62;
+
+/** Tóm tắt từng phiên, để Claude không phải đọc hàng trăm nến. */
+export async function sessionSummary(query: Query, from: string, to: string): Promise<string> {
+  const rows = await query(
+    `SELECT ${TRADE_DAY}::text AS day, session,
+       (array_agg(open ORDER BY open_time))[1] AS open, max(high) AS high, min(low) AS low,
+       (array_agg(close ORDER BY open_time DESC))[1] AS close,
+       round(sum(volume)::numeric)::float8 AS volume, round(sum(delta)::numeric)::float8 AS delta, count(*)::int AS candles
+     FROM candles
+     WHERE symbol = $1 AND interval = '5m'
+       -- Lọc thô theo open_time để dùng được khoá chính, rồi lọc đúng theo ngày giao dịch.
+       AND open_time >= $2::date - interval '2 days' AND open_time < $3::date + interval '2 days'
+       AND ${TRADE_DAY} BETWEEN $2::date AND $3::date
+     GROUP BY 1, 2 ORDER BY 1, min(open_time)`,
+    [SYMBOL, from, to],
+  );
+  if (!rows.length) return 'Không có nến nào trong khoảng này.';
+  const lines = rows.map((r) => [r.day, r.session, r.open, r.high, r.low, r.close, r.volume, r.delta, r.candles].join(','));
+  return `BTCUSDT theo phiên. volume và delta tính bằng BTC.\nday,session,open,high,low,close,volume,delta,candles\n${lines.join('\n')}`;
+}
+
+/** Soát dữ liệu: số nến, chỗ thiếu, nến chưa có session. */
+export async function checkCandles(query: Query): Promise<string> {
+  const lines: string[] = [];
+  for (const [interval, step] of Object.entries(INTERVALS)) {
+    const params = [SYMBOL, interval];
+    const [total] = await query(
+      `SELECT count(*)::int AS n, min(open_time) AS first, max(open_time) AS last,
+         count(*) FILTER (WHERE session IS NULL)::int AS no_session
+       FROM candles WHERE symbol = $1 AND interval = $2`,
+      params,
+    );
+    if (!total.n) {
+      lines.push(`${interval}: chưa có nến nào.`);
+      continue;
+    }
+    const gaps = await query(
+      `SELECT prev, open_time AS next FROM (
+         SELECT open_time, lag(open_time) OVER (ORDER BY open_time) AS prev FROM candles WHERE symbol = $1 AND interval = $2
+       ) t WHERE open_time - prev > make_interval(secs => $3) ORDER BY open_time - prev DESC`,
+      [...params, step / 1000],
+    );
+    const time = (v: string) => new Date(v).getTime();
+    const missing = gaps.reduce((sum, g) => sum + (time(g.next) - time(g.prev)) / step - 1, 0);
+    const utc = (v: string) => new Date(v).toISOString().slice(0, 16).replace('T', ' ');
+    lines.push(`${interval}: ${total.n} nến, ${utc(total.first)} → ${utc(total.last)} UTC. Thiếu ${missing} nến ở ${gaps.length} chỗ.`);
+    if (interval === '5m') lines.push(`5m chưa có session: ${total.no_session}.`);
+    for (const g of gaps.slice(0, 5)) lines.push(`   hở: ${utc(g.prev)} → ${utc(g.next)}`);
+  }
+  const sessions = await query(`SELECT session, count(*)::int AS n FROM candles WHERE symbol = $1 AND interval = '5m' GROUP BY 1 ORDER BY 1`, [SYMBOL]);
+  lines.push(`Số nến mỗi phiên: ${sessions.map((s) => `${s.session} ${s.n}`).join(', ')}`);
+  return lines.join('\n');
+}
