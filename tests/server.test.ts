@@ -33,6 +33,12 @@ describe('API', () => {
     expect(items).toHaveLength(1);
     expect(items[0].data.price).toBe(94000);
   });
+  it('backtest nhận done dạng chuỗi, nhưng không cho bỏ trống', async () => {
+    const call = async (args: object) => (await rpc('tools/call', { name: 'backtest_day', arguments: args })).body.result;
+    // Ngày quá cũ: công cụ trả lời luôn, không tải nến.
+    expect((await call({ date: '2017-01-01', done: '0' })).content[0].text).toContain('không hợp lệ');
+    expect((await call({ date: '2017-01-01' })).isError).toBe(true);
+  });
   it('từ chối mã sai', async () => {
     expect((await rpc('tools/list', {}, 'abc')).status).toBe(404);
   });
